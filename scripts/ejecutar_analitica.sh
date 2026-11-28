@@ -48,6 +48,9 @@ echo "[FASE 3] Publicacion de resultados"
 test -s "$RUN/inferencia/predicciones.json"
 test -s "$RUN/consumo/kpis.json"
 
+# Permitir lectura al grupo antes de publicar
+chmod -R g+rX "$RUN"
+
 ln -s "$RUN" "$RUN/enlace"
 mv -Tf "$RUN/enlace" "$SALIDA/actual"
 
