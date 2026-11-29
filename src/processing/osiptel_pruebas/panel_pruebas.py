@@ -17,11 +17,11 @@ HERE=Path(__file__).resolve().parent
 OUT=HERE/'salida'
 KPIS=Path(os.getenv(
     'OSIPTEL_KPIS_JSON',
-    str(OUT/'kpis.json')
+    '/srv/osiptel/analitica/actual/kpis.json'
 ))
 PREDICCIONES=Path(os.getenv(
     'OSIPTEL_PREDICCIONES_JSON',
-    str(OUT/'predicciones.json')
+    '/srv/osiptel/analitica/actual/predicciones.json'
 ))
 RUN=Path(os.getenv('OSIPTEL_RUN_DIR','/srv/osiptel/evidence/osiptel_cierre_curado'))
 QUARANTINE=RUN/'cuarentena_upload'

@@ -58,7 +58,13 @@ docker run --rm \
 
     bash scripts/ejecutar_analitica.sh
 
-  ' 2>&1 | tee "$LOG"
+' 2>&1 | tee "$LOG"
+
+echo "=== PUBLICANDO RESULTADOS AL DASHBOARD ==="
+
+bash "$PAQUETE/scripts/publicar_analitica_oci.sh" \
+    "$PAQUETE/results/pipeline_analitico/actual" \
+    2>&1 | tee -a "$LOG"
 
 echo "=== EJECUCION OCI FINALIZADA CORRECTAMENTE ==="
 echo "Evidencia: $LOG"
