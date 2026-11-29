@@ -1,0 +1,287 @@
+# README Analisis — OSIPTEL
+
+## 1. Descripcion
+LA parte de analisis nos permite estudiar la evolución de las conexiones de internet fijo en Perú, analizar las diferencias territoriales, evaluar la transición tecnológica y generar estimaciones trimestrales mediante Machine Learning.
+
+Se encuentra integrado con la infraestructura Big Data del proyecto y con el dashboard grupal desplegado en Oracle Cloud Infrastructure (OCI).
+
+## 2. Tecnologías utilizadas
+
+- Apache Hadoop HDFS: almacenamiento de datos.
+- Apache Spark: procesamiento y transformación.
+- PySpark: desarrollo de los procesos analíticos.
+- Spark MLlib: entrenamiento e inferencia predictiva.
+- Jupyter Notebook: experimentación y evaluación.
+- Parquet: almacenamiento columnar de resultados.
+- JSON: intercambio de resultados con el dashboard.
+- Docker: entorno de ejecución independiente.
+- Oracle OCI: infraestructura de despliegue.
+- Python HTTP Server: servicio web.
+- Bash: automatización del pipeline.
+- systemd: administración del servicio web.
+- Git y GitHub: control de versiones.
+- SSH: acceso remoto autorizado.
+
+## 3. Fuentes de datos
+
+El procesamiento consume las siguientes versiones verificadas de los datos almacenados en HDFS:
+
+### Gold nacional F1
+
+`hdfs://namenode:8020/data/gold/osiptel_historico_nacional_f1/v2_b6e4155ae58e8f9106d8`
+
+### Gold territorial F1
+
+`hdfs://namenode:8020/data/gold/osiptel_historico_territorial_f1/v2_b6e4155ae58e8f9106d8`
+
+### Mart documental F4
+
+`hdfs://namenode:8020/data/mart_documental_curado/f4_hogares_internet_narrativa_verificados/v1_17b651ac372a96fb18fa`
+
+El componente analítico no modifica las capas Bronze, Silver ni Gold originales.
+
+## 4. Desarrollo analítico
+
+El desarrollo se organizó en notebooks para la validación de datos, análisis exploratorio, construcción del modelo base, evaluación de algoritmos y construcción del modelo dimensional.
+
+Se utilizaron los siguientes enfoques predictivos:
+
+- Persistencia como referencia.
+- Regresión lineal.
+- Random Forest.
+- Gradient Boosted Trees.
+
+La selección del modelo se realizó mediante particiones cronológicas de entrenamiento, validación y prueba, evitando mezclar aleatoriamente observaciones de diferentes periodos.
+
+## 5. Modelo seleccionado
+
+- Algoritmo: Random Forest Regressor.
+- Número de árboles: 50.
+- Profundidad máxima: 3.
+- Semilla: 42.
+- Identificador: RF_A_operativo_c5cc727_v1.
+- Horizonte predictivo: un trimestre.
+- Unidad territorial: departamentos y Callao.
+
+Variables utilizadas:
+
+- Stock actual de conexiones fijas.
+- Variación trimestral de conexiones.
+- Variación interanual de conexiones.
+
+El modelo estima la variación del siguiente trimestre y obtiene el stock proyectado a partir del último valor observado.
+
+### Evaluación de validación
+
+| Modelo | MAE |
+|---|---:|
+| Persistencia | 4602.37 |
+| Regresión lineal | 3011.03 |
+| Random Forest seleccionado | 2682.68 |
+
+Random Forest obtuvo el menor MAE entre las configuraciones evaluadas durante la validación.
+
+La prueba temporal mostró un incremento importante del error en marzo de 2026, lo cual evidencia limitaciones ante cambios abruptos del comportamiento histórico.
+
+## 6. Estructura de ejecución
+
+| Archivo | Función |
+|---|---|
+| src/analitica/inferencia.py | Carga del modelo y generación de predicciones. |
+| src/analitica/consumo.py | Construcción dimensional, validación y cálculo de KPIs. |
+| scripts/ejecutar_analitica.sh | Orquestación interna del procesamiento. |
+| scripts/ejecutar_analitica_oci.sh | Ejecución mediante Docker en Oracle. |
+| scripts/publicar_analitica_oci.sh | Publicación automática de resultados compartidos. |
+| src/processing/osiptel_pruebas/panel_pruebas.py | Dashboard integrado. |
+
+## 7. Requisitos del despliegue OCI
+
+- Acceso SSH autorizado.
+- Docker disponible.
+- Imagen Docker: osiptel-spark-axel:4.3-py311.
+- Apache Spark 4.3.0.
+- Java 21.
+- Entorno Python 3.11 compatible con el modelo.
+- Red Docker: osiptel-bigdata_osiptel_net.
+- Acceso de lectura a las fuentes HDFS.
+- Modelo Random Forest previamente entrenado.
+- Directorio compartido autorizado para publicación.
+
+La imagen utilizada durante las pruebas requiere una revisión posterior para consolidar una versión estable de Python.
+
+El procesamiento Spark se ejecuta en modo local[2] dentro del contenedor conectado a HDFS.
+
+## 8. Ejecución en Oracle
+
+Ingresar mediante SSH con el usuario autorizado.
+
+Ubicarse en el paquete analítico desplegado:
+
+```bash
+cd ~/osiptel_analitica/entrega_d529f5b/paquete
+```
+
+Ejecutar:
+
+```bash
+bash scripts/ejecutar_analitica_oci.sh .
+```
+
+Este comando realiza:
+
+1. Inicio de un contenedor independiente.
+2. Lectura de las fuentes HDFS.
+3. Preparación de variables históricas.
+4. Carga del modelo Random Forest.
+5. Inferencia territorial.
+6. Construcción del modelo dimensional.
+7. Validación de tablas y relaciones.
+8. Cálculo de indicadores.
+9. Publicación automática de resultados.
+10. Registro de evidencias de ejecución.
+
+El proceso no requiere mantener Jupyter Notebook abierto.
+
+El comando presupone que el paquete, el modelo entrenado y la imagen Docker ya se encuentran desplegados. El repositorio de código por sí solo no contiene todos los artefactos necesarios para instalar el sistema desde cero.
+
+## 9. Resultados de procesamiento
+
+- 12 tablas dimensionales.
+- 4 tablas de hechos.
+- 8 dimensiones.
+- 13 relaciones validadas.
+- 5 KPIs estratégicos.
+- 25 predicciones territoriales.
+
+Los resultados completos se almacenan en:
+
+`results/pipeline_analitico/actual/`
+
+Cada ejecución genera un directorio independiente. El enlace simbólico actual identifica la última ejecución publicada correctamente.
+
+## 10. Indicadores estratégicos
+
+| Indicador | Resultado | Periodo |
+|---|---:|---|
+| Conexiones fijas nacionales | 4 135 995 | 2026-03 |
+| Variación trimestral | -5.56 % | 2026-03 |
+| Participación de fibra óptica | 82.55 % | 2026-03 |
+| Brecha Lima Metropolitana - rural | 57.6 pp | 2026-06 |
+| Variación nacional estimada | +3.39 % | 2026-06 |
+
+La estimación nacional para junio de 2026 es de aproximadamente 4 276 082 conexiones fijas.
+
+Las predicciones son estimaciones del modelo y no representan cifras oficiales confirmadas.
+
+## 11. Publicación automática
+
+Los archivos destinados al dashboard se publican en:
+
+`/srv/osiptel/analitica/actual/`
+
+Archivos publicados:
+
+- kpis.json
+- predicciones.json
+
+El proceso utiliza directorios independientes, permisos controlados y sustitución atómica de un enlace simbólico.
+
+Antes de publicar, se valida la presencia de los cinco indicadores, las doce tablas y las veinticinco predicciones.
+
+Si falla la preparación de una publicación antes de actualizar el enlace, se conserva la publicación anterior.
+
+## 12. Dashboard integrado
+
+La parte analítica se incorporó al dashboard grupal original, conservando el código de las funcionalidades existentes.
+
+Puerto remoto: 8767.
+
+Servicio:
+
+`osiptel-panel.service`
+
+Las secciones analíticas incorporadas incluyen:
+
+- Tarjetas de indicadores estratégicos.
+- Fichas técnicas de KPIs.
+- Resumen de predicciones nacionales.
+- Gráficas de variación territorial.
+- Tabla detallada de predicciones.
+- Metadatos del modelo.
+- Advertencias sobre la interpretación de las estimaciones.
+
+El dashboard consulta los resultados publicados sin necesidad de reiniciar el servicio después de cada ejecución analítica.
+
+## 13. Verificación del servicio
+
+```bash
+systemctl status osiptel-panel.service --no-pager -l
+```
+
+Verificación de las APIs:
+
+```bash
+for ruta in decisiones pruebas kpis predicciones; do
+    curl -s -o /dev/null \
+    -w "$ruta: HTTP %{http_code}\n" \
+    "http://127.0.0.1:8767/api/$ruta"
+done
+```
+
+Las cuatro rutas deben responder HTTP 200.
+
+Además, se debe comprobar que los cuerpos de las respuestas contienen resultados válidos y que coinciden con los archivos publicados.
+
+## 14. Acceso desde Windows
+
+Abrir PowerShell y establecer un túnel SSH utilizando la clave privada y las credenciales autorizadas de cada integrante.
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\id_ed25519" -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 8877:127.0.0.1:8767 USUARIO@HOST_OCI
+```
+
+Reemplazar USUARIO y HOST_OCI por los datos de acceso autorizados.
+
+Abrir en el navegador:
+
+`http://127.0.0.1:8877`
+
+El túnel debe permanecer activo durante la consulta.
+
+No se deben publicar claves privadas, credenciales ni tokens en el repositorio.
+
+## 15. Evidencias y control de versiones
+
+- Rama de desarrollo: feature/analitica.
+- Commit de integración funcional: f09ddc15c0ba6b1c9136a9a23636238fb6ca7e11.
+- Registro de ejecución: pipeline_20261129_034106.log.
+- Última ejecución integral verificada: 29 de noviembre de 2026, UTC.
+- Publicación compartida verificada: ejecucion.TYLyToDR.
+
+Se comprobó mediante SHA-256 que los seis archivos principales del componente desplegado coinciden con los archivos del commit de integración.
+
+La validación incluyó la comparación de resultados JSON con las APIs y la visualización del dashboard mediante un túnel SSH.
+
+## 16. Alcance y limitaciones
+
+El sistema implementa inferencia automatizada utilizando un modelo previamente entrenado.
+
+No incorpora reentrenamiento automático ni descubrimiento automático de nuevas versiones de datos.
+
+Las rutas de entrada corresponden a versiones concretas y verificadas para garantizar reproducibilidad.
+
+Un nuevo corte de datos requiere validación, actualización controlada de las entradas y evaluación del desempeño predictivo.
+
+La ejecución es automatizada mediante un comando, pero no está programada periódicamente.
+
+Las diferencias territoriales observadas no demuestran relaciones causales ni representan directamente cobertura geográfica.
+
+## 17. Pendientes administrativos y grupales
+
+- Habilitar el inicio automático del servicio systemd al reiniciar la instancia.
+- Consolidar y validar una imagen Docker con Python estable.
+- Integrar la rama analítica con la rama principal mediante revisión grupal.
+- Validar conjuntamente las acciones originales de ingesta y publicación del dashboard.
+- Conservar el modelo entrenado, la configuración del entorno y las evidencias necesarias para reproducir el despliegue.
+
+Estas actividades corresponden al cierre operativo y grupal. El procesamiento analítico, la inferencia y la integración de lectura del dashboard se encuentran implementados y verificados.
