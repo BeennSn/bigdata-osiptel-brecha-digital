@@ -1,0 +1,15 @@
+=== VALIDACION DE TABLAS PARQUET ===
+dim_ambito | Local: 4 | HDFS: 4 | Diferencias: 0
+dim_modelo | Local: 1 | HDFS: 1 | Diferencias: 0
+dim_operador | Local: 151 | HDFS: 151 | Diferencias: 0
+dim_periodo | Local: 72 | HDFS: 72 | Diferencias: 0
+dim_segmento | Local: 2 | HDFS: 2 | Diferencias: 0
+dim_tecnologia | Local: 7 | HDFS: 7 | Diferencias: 0
+dim_territorio | Local: 25 | HDFS: 25 | Diferencias: 0
+dim_velocidad | Local: 14 | HDFS: 14 | Diferencias: 0
+fact_conexiones_nacional | Local: 71 | HDFS: 71 | Diferencias: 0
+fact_conexiones_territorial | Local: 126446 | HDFS: 126446 | Diferencias: 0
+fact_hogares_internet | Local: 20 | HDFS: 20 | Diferencias: 0
+fact_predicciones | Local: 25 | HDFS: 25 | Diferencias: 0
+12 TABLAS VALIDADAS FILA POR FILA
+CONTENIDO PARQUET EQUIVALENTE

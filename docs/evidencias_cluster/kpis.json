@@ -1,0 +1,120 @@
+{
+  "estado": "CONSUMO_COMPLETADO",
+  "generado_utc": "2026-11-29T19:20:44.691751+00:00",
+  "modelo": "RF_A_operativo_c5cc727_v1",
+  "tablas": [
+    {
+      "tabla": "fact_conexiones_nacional",
+      "filas": 71,
+      "columnas": 6
+    },
+    {
+      "tabla": "fact_conexiones_territorial",
+      "filas": 126446,
+      "columnas": 11
+    },
+    {
+      "tabla": "fact_hogares_internet",
+      "filas": 20,
+      "columnas": 9
+    },
+    {
+      "tabla": "fact_predicciones",
+      "filas": 25,
+      "columnas": 9
+    },
+    {
+      "tabla": "dim_periodo",
+      "filas": 72,
+      "columnas": 6
+    },
+    {
+      "tabla": "dim_territorio",
+      "filas": 25,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_operador",
+      "filas": 151,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_tecnologia",
+      "filas": 7,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_segmento",
+      "filas": 2,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_velocidad",
+      "filas": 14,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_ambito",
+      "filas": 4,
+      "columnas": 1
+    },
+    {
+      "tabla": "dim_modelo",
+      "filas": 1,
+      "columnas": 8
+    }
+  ],
+  "kpis": [
+    {
+      "nombre": "Conexiones fijas nacionales",
+      "valor": 4135995,
+      "unidad": "conexiones",
+      "periodo": "2026-03",
+      "formula": "Stock nacional al cierre",
+      "frecuencia": "Trimestral",
+      "responsable": "Analista de mercado",
+      "decision": "Monitorear la evolucion del servicio"
+    },
+    {
+      "nombre": "Variacion trimestral",
+      "valor": -5.56,
+      "unidad": "%",
+      "periodo": "2026-03",
+      "formula": "(Stock actual / stock anterior - 1) * 100",
+      "frecuencia": "Trimestral",
+      "responsable": "Analista de supervision",
+      "decision": "Investigar disminuciones relevantes"
+    },
+    {
+      "nombre": "Participacion de fibra optica",
+      "valor": 82.55,
+      "unidad": "%",
+      "periodo": "2026-03",
+      "formula": "Conexiones fibra / conexiones totales * 100",
+      "frecuencia": "Trimestral",
+      "responsable": "Especialista en telecomunicaciones",
+      "decision": "Evaluar la transicion tecnologica"
+    },
+    {
+      "nombre": "Brecha Lima Metropolitana - rural",
+      "valor": 57.6,
+      "unidad": "pp",
+      "periodo": "2026-06",
+      "formula": "Porcentaje Lima Metropolitana - porcentaje rural",
+      "frecuencia": "Trimestral",
+      "responsable": "Especialista en politicas publicas",
+      "decision": "Priorizar estudios sobre acceso rural"
+    },
+    {
+      "nombre": "Variacion nacional estimada",
+      "valor": 3.39,
+      "unidad": "%",
+      "periodo": "2026-06",
+      "formula": "(Conexiones predichas / observadas - 1) * 100",
+      "frecuencia": "Cada nuevo corte de F1",
+      "responsable": "Analista de planificacion",
+      "decision": "Priorizar territorios para seguimiento"
+    }
+  ],
+  "advertencia": "Los responsables son roles propuestos. Los indicadores observados y estimados tienen periodos y unidades diferentes. Las predicciones no son valores confirmados."
+}

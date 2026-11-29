@@ -144,7 +144,7 @@ def ejecutar_inferencia(spark, ruta_gold, ruta_modelo):
     return predicciones
 
 
-def publicar_resultados(predicciones, salida, ruta_gold):
+def publicar_resultados(predicciones, salida, ruta_gold, ruta_parquet=None):
 
     salida = Path(salida).resolve()
     salida.mkdir(parents=True, exist_ok=True)
@@ -188,7 +188,7 @@ def publicar_resultados(predicciones, salida, ruta_gold):
     }
 
     predicciones.write.mode("overwrite").parquet(
-        (salida / "fact_predicciones").as_uri()
+        ruta_parquet or (salida / "fact_predicciones").as_uri()
     )
 
     temporal = salida / "predicciones.json.tmp"
@@ -226,6 +226,7 @@ def main():
     parser.add_argument("--gold", required=True)
     parser.add_argument("--modelo", required=True)
     parser.add_argument("--salida", required=True)
+    parser.add_argument("--salida-parquet", default=None)
 
     args = parser.parse_args()
 
@@ -245,7 +246,7 @@ def main():
         )
 
         publicar_resultados(
-            predicciones, args.salida, args.gold
+            predicciones, args.salida, args.gold, args.salida_parquet
         )
 
     finally:

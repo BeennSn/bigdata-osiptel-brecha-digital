@@ -1,0 +1,10 @@
+NAMES                              IMAGE                                                STATUS
+osiptel-bigdata-spark-worker-3-1   osiptel-spark-axel:4.3-py311-estable                 Up About an hour
+osiptel-bigdata-spark-worker-2-1   osiptel-spark-axel:4.3-py311-estable                 Up About an hour
+osiptel-bigdata-spark-worker-1-1   osiptel-spark-axel:4.3-py311-estable                 Up About an hour
+osiptel-bigdata-spark-master-1     osiptel-spark-axel:4.3-py311-estable                 Up 2 hours
+osiptel-bigdata-datanode3-1        ghcr.io/apache/hadoop:3.5.0                          Up 2 hours
+osiptel-bigdata-datanode2-1        ghcr.io/apache/hadoop:3.5.0                          Up 2 hours
+osiptel-bigdata-spark-1            apache/spark:4.3.0-scala2.13-java21-python3-ubuntu   Up 11 days
+osiptel-bigdata-datanode-1         ghcr.io/apache/hadoop:3.5.0                          Up 11 days
+osiptel-bigdata-namenode-1         ghcr.io/apache/hadoop:3.5.0                          Up 11 days

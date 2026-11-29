@@ -1,14 +1,14 @@
-# README Analisis — OSIPTEL
+# Analítica de datos — Proyecto Big Data OSIPTEL
 
 ## 1. Descripcion
-LA parte de analisis nos permite estudiar la evolución de las conexiones de internet fijo en Perú, analizar las diferencias territoriales, evaluar la transición tecnológica y generar estimaciones trimestrales mediante Machine Learning.
+El componente analítico permite estudiar la evolución de las conexiones de internet fijo en Perú, analizar las diferencias territoriales, evaluar la transición tecnológica y generar estimaciones trimestrales mediante Machine Learning.
 
 Se encuentra integrado con la infraestructura Big Data del proyecto y con el dashboard grupal desplegado en Oracle Cloud Infrastructure (OCI).
 
 ## 2. Tecnologías utilizadas
 
 - Apache Hadoop HDFS: almacenamiento de datos.
-- Apache Spark: procesamiento y transformación.
+- Apache Spark Standalone: procesamiento distribuido.
 - PySpark: desarrollo de los procesos analíticos.
 - Spark MLlib: entrenamiento e inferencia predictiva.
 - Jupyter Notebook: experimentación y evaluación.
@@ -91,73 +91,120 @@ La prueba temporal mostró un incremento importante del error en marzo de 2026, 
 | src/analitica/consumo.py | Construcción dimensional, validación y cálculo de KPIs. |
 | scripts/ejecutar_analitica.sh | Orquestación interna del procesamiento. |
 | scripts/ejecutar_analitica_oci.sh | Ejecución mediante Docker en Oracle. |
+| scripts/ejecutar_analitica_distribuida_oci.sh | Automatización del procesamiento distribuido en OCI. |
 | scripts/publicar_analitica_oci.sh | Publicación automática de resultados compartidos. |
 | src/processing/osiptel_pruebas/panel_pruebas.py | Dashboard integrado. |
+| notebooks/analitica/05_validacion_cluster_distribuido.ipynb | Validación de la infraestructura y los resultados distribuidos. |
+| docs/infra/docker-compose.cluster.yml | Configuración de referencia del clúster. |
+| docs/evidencias_cluster/ | Evidencias de las pruebas realizadas. |
 
-## 7. Requisitos del despliegue OCI
+## 7. Infraestructura distribuida en OCI
 
-- Acceso SSH autorizado.
-- Docker disponible.
-- Imagen Docker: osiptel-spark-axel:4.3-py311.
-- Apache Spark 4.3.0.
+La arquitectura analítica se encuentra desplegada en Oracle Cloud
+Infrastructure mediante contenedores Docker conectados a una red interna.
+
+### Almacenamiento distribuido
+
+- Apache Hadoop 3.5.0.
+- Un NameNode.
+- Tres DataNodes.
+- Replicación de los resultados analíticos: 3.
+- Almacenamiento de datos y resultados en formato Parquet.
+- Modelo Random Forest almacenado en HDFS.
+
+### Procesamiento distribuido
+
+- Apache Spark Standalone 4.3.0.
+- Un Spark Master.
+- Tres Spark Workers.
+- Un núcleo y 1024 MiB de memoria asignable a ejecutores por Worker.
+- Tres ejecutores de 512 MiB por aplicación analítica.
 - Java 21.
-- Entorno Python 3.11 compatible con el modelo.
-- Red Docker: osiptel-bigdata_osiptel_net.
-- Acceso de lectura a las fuentes HDFS.
-- Modelo Random Forest previamente entrenado.
-- Directorio compartido autorizado para publicación.
+- Python 3.11.
+- Imagen Docker: `osiptel-spark-axel:4.3-py311-estable`.
+- Arquitectura ARM64.
+- Red Docker: `osiptel-bigdata_osiptel_net`.
 
-La imagen utilizada durante las pruebas requiere una revisión posterior para consolidar una versión estable de Python.
+El procesamiento utiliza el Master interno:
 
-El procesamiento Spark se ejecuta en modo local[2] dentro del contenedor conectado a HDFS.
+`spark://spark-master:7077`
 
-## 8. Ejecución en Oracle
+La configuración del clúster se encuentra documentada en:
 
-Ingresar mediante SSH con el usuario autorizado.
+[Docker Compose del clúster](infra/docker-compose.cluster.yml)
 
-Ubicarse en el paquete analítico desplegado:
+Este archivo complementa la configuración base de Hadoop y Docker
+del servidor OCI. Su despliegue requiere la imagen personalizada,
+los directorios de almacenamiento y los permisos correspondientes.
+
+Los servicios funcionan dentro de una misma instancia OCI.
+
+## 8. Ejecución del pipeline distribuido
+
+Desde el paquete analítico desplegado en OCI, ejecutar:
 
 ```bash
-cd ~/osiptel_analitica/entrega_d529f5b/paquete
+bash scripts/ejecutar_analitica_distribuida_oci.sh
 ```
 
-Ejecutar:
+Para ejecutar el procesamiento y actualizar el dashboard:
 
 ```bash
-bash scripts/ejecutar_analitica_oci.sh .
+bash scripts/ejecutar_analitica_distribuida_oci.sh --publicar
 ```
 
-Este comando realiza:
+El pipeline realiza las siguientes operaciones:
 
-1. Inicio de un contenedor independiente.
-2. Lectura de las fuentes HDFS.
-3. Preparación de variables históricas.
-4. Carga del modelo Random Forest.
-5. Inferencia territorial.
-6. Construcción del modelo dimensional.
-7. Validación de tablas y relaciones.
-8. Cálculo de indicadores.
-9. Publicación automática de resultados.
-10. Registro de evidencias de ejecución.
+1. Inicio de un contenedor de ejecución independiente.
+2. Conexión con Spark Standalone.
+3. Lectura de las fuentes almacenadas en HDFS.
+4. Preparación de variables históricas.
+5. Carga del modelo Random Forest desde HDFS.
+6. Inferencia predictiva distribuida.
+7. Construcción del modelo dimensional.
+8. Validación de tablas y relaciones.
+9. Cálculo de indicadores de negocio.
+10. Almacenamiento de resultados Parquet en HDFS.
+11. Generación de archivos JSON.
+12. Publicación opcional y validación del dashboard.
 
-El proceso no requiere mantener Jupyter Notebook abierto.
+Cada ejecución genera un directorio independiente de resultados.
 
-El comando presupone que el paquete, el modelo entrenado y la imagen Docker ya se encuentran desplegados. El repositorio de código por sí solo no contiene todos los artefactos necesarios para instalar el sistema desde cero.
+El procesamiento no requiere mantener Jupyter Notebook abierto.
+La ejecución local se conserva como alternativa de experimentación.
+
+El comando utiliza la infraestructura OCI previamente configurada,
+las versiones verificadas de los datos y el modelo entrenado.
 
 ## 9. Resultados de procesamiento
 
-- 12 tablas dimensionales.
+- 12 tablas del modelo dimensional.
 - 4 tablas de hechos.
 - 8 dimensiones.
 - 13 relaciones validadas.
 - 5 KPIs estratégicos.
 - 25 predicciones territoriales.
 
-Los resultados completos se almacenan en:
+### Almacenamiento distribuido
 
-`results/pipeline_analitico/actual/`
+Los resultados Parquet se almacenan en:
 
-Cada ejecución genera un directorio independiente. El enlace simbólico actual identifica la última ejecución publicada correctamente.
+`hdfs://namenode:8020/user/spark/osiptel_analitica_cluster/results/`
+
+El modelo entrenado se encuentra en:
+
+`hdfs://namenode:8020/user/spark/osiptel_analitica_cluster/models/random_forest_operativo`
+
+### Resultados locales de ejecución
+
+`results/pipeline_distribuido/actual/`
+
+Este directorio permite acceder a los archivos JSON, registros
+de ejecución y referencia de almacenamiento en HDFS correspondientes
+a la última ejecución analítica validada.
+
+La publicación al dashboard se realiza de manera independiente
+mediante la opción `--publicar`.
 
 ## 10. Indicadores estratégicos
 
@@ -250,38 +297,105 @@ El túnel debe permanecer activo durante la consulta.
 
 No se deben publicar claves privadas, credenciales ni tokens en el repositorio.
 
-## 15. Evidencias y control de versiones
+## 15. Validación y evidencias
 
-- Rama de desarrollo: feature/analitica.
-- Commit de integración funcional: f09ddc15c0ba6b1c9136a9a23636238fb6ca7e11.
-- Registro de ejecución: pipeline_20261129_034106.log.
-- Última ejecución integral verificada: 29 de noviembre de 2026, UTC.
-- Publicación compartida verificada: ejecucion.TYLyToDR.
+La migración distribuida fue validada mediante pruebas realizadas
+en Oracle Cloud Infrastructure el 29 de noviembre de 2026.
 
-Se comprobó mediante SHA-256 que los seis archivos principales del componente desplegado coinciden con los archivos del commit de integración.
+| Comprobación | Resultado |
+|---|---:|
+| DataNodes activos | 3 |
+| Spark Workers activos | 3 |
+| Bloques analíticos validados | 86 |
+| Replicación promedio | 3.0 |
+| Bloques perdidos | 0 |
+| Bloques corruptos | 0 |
+| Réplicas faltantes | 0 |
+| Tablas comparadas | 12 |
+| Registros comparados | 126 838 |
+| Diferencias encontradas | 0 |
+| Predicciones territoriales | 25 |
+| Relaciones validadas | 13 |
+| KPIs generados | 5 |
 
-La validación incluyó la comparación de resultados JSON con las APIs y la visualización del dashboard mediante un túnel SSH.
+La comparación del contenido Parquet se realizó mediante
+la operación `exceptAll` de Spark en ambas direcciones.
 
-## 16. Alcance y limitaciones
+Se comprobó la equivalencia de las tablas generadas en modo
+local respecto a las generadas mediante Spark Standalone.
 
-El sistema implementa inferencia automatizada utilizando un modelo previamente entrenado.
+### Pruebas del ejecutor distribuido
 
-No incorpora reentrenamiento automático ni descubrimiento automático de nuevas versiones de datos.
+| Ejecución | Modalidad | Duración | Resultado |
+|---|---|---:|---|
+| UotnvU02 | Con publicación | 149 s | Exitosa |
+| Va6d0OcV | Sin publicación | 155 s | Exitosa |
+| cBoeR40Z | Con publicación | 152 s | Exitosa |
 
-Las rutas de entrada corresponden a versiones concretas y verificadas para garantizar reproducibilidad.
+Tiempo promedio observado: 152 segundos.
 
-Un nuevo corte de datos requiere validación, actualización controlada de las entradas y evaluación del desempeño predictivo.
+Las aplicaciones de inferencia y consumo recibieron ejecutores
+en los tres Workers del clúster.
 
-La ejecución es automatizada mediante un comando, pero no está programada periódicamente.
+Las API `/api/predicciones` y `/api/kpis` respondieron HTTP 200,
+con contenido equivalente a los archivos publicados.
 
-Las diferencias territoriales observadas no demuestran relaciones causales ni representan directamente cobertura geográfica.
+### Notebook de validación
 
-## 17. Pendientes administrativos y grupales
+[05 - Validación del clúster distribuido](../notebooks/analitica/05_validacion_cluster_distribuido.ipynb)
 
-- Habilitar el inicio automático del servicio systemd al reiniciar la instancia.
-- Consolidar y validar una imagen Docker con Python estable.
-- Integrar la rama analítica con la rama principal mediante revisión grupal.
-- Validar conjuntamente las acciones originales de ingesta y publicación del dashboard.
-- Conservar el modelo entrenado, la configuración del entorno y las evidencias necesarias para reproducir el despliegue.
+El notebook documenta la infraestructura, la distribución de
+ejecutores, la integridad de HDFS, las predicciones territoriales,
+la equivalencia dimensional y la integración con el dashboard.
 
-Estas actividades corresponden al cierre operativo y grupal. El procesamiento analítico, la inferencia y la integración de lectura del dashboard se encuentran implementados y verificados.
+Los archivos de respaldo se encuentran en:
+
+[Evidencias del clúster](evidencias_cluster/)
+
+Las evidencias incluyen extractos de los registros originales
+y los resultados JSON obtenidos durante las pruebas.
+El notebook permite reproducir su análisis sin acceder al servidor OCI.
+
+## 16. Alcance de la implementación
+
+El componente analítico implementa procesamiento distribuido,
+inferencia predictiva, almacenamiento de resultados en HDFS,
+modelado dimensional e integración automatizada con el dashboard.
+
+La inferencia utiliza un modelo Random Forest previamente
+entrenado y versiones verificadas de las fuentes de datos.
+
+La actualización de las entradas y del modelo se realiza
+de manera controlada para conservar la trazabilidad
+y reproducibilidad de los resultados.
+
+La arquitectura utiliza múltiples nodos lógicos dentro de
+una misma instancia OCI, por lo que comparte sus recursos
+físicos y no constituye un entorno de alta disponibilidad
+entre máquinas independientes.
+
+Los tiempos registrados corresponden a las condiciones de las
+pruebas realizadas y no representan una comparación controlada
+de rendimiento frente al modo local.
+
+Las diferencias territoriales observadas no demuestran
+relaciones causales ni representan directamente cobertura
+geográfica.
+
+## 17. Conclusiones
+
+La integración de Hadoop HDFS y Apache Spark Standalone permitió
+ejecutar el procesamiento analítico del proyecto mediante una
+arquitectura distribuida de tres DataNodes y tres Workers.
+
+La comparación de 126 838 registros correspondientes a doce
+tablas confirmó la equivalencia de los resultados respecto
+al procesamiento local.
+
+Se conservaron las predicciones territoriales, los indicadores
+estratégicos y las relaciones del modelo dimensional.
+
+La automatización del pipeline y su integración con el dashboard
+permiten ejecutar el flujo analítico mediante un único comando,
+manteniendo la trazabilidad de las fuentes, el modelo y los
+resultados generados.
