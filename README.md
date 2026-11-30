@@ -1,292 +1,576 @@
-# Pipeline Big Data: Análisis de la Brecha Digital (OSIPTEL & INEI)
+# Big Data y Analítica de Datos — OSIPTEL & INEI
 
-Pipeline batch distribuido de Big Data para la ingesta, limpieza, integración analítica y modelado predictivo de la penetración de internet fijo, mandatos y reportes regulatorios de **OSIPTEL** e indicadores socioeconómicos TIC del **INEI (ENAHO)**. Desarrollado e implementado sobre **Hadoop HDFS**, **Apache Spark (PySpark en clúster YARN)** y **JupyterLab**.
+**Monitoreo de la brecha digital y evolución de los servicios de internet fijo en el Perú**
 
----
+![Hadoop](https://img.shields.io/badge/Hadoop-HDFS_3.5.0-FFCC00) ![Spark](https://img.shields.io/badge/Apache_Spark-4.3.0-E25A1C) ![Python](https://img.shields.io/badge/Python-3.11-3776AB) ![OCI](https://img.shields.io/badge/Oracle_Cloud-OCI-F80000) ![Parquet](https://img.shields.io/badge/Almacenamiento-Parquet-2369AC)
 
-## 👥 Equipo del Proyecto
+Proyecto académico de la Universidad Privada Antenor Orrego (UPAO) — Ingeniería de Computación y Sistemas, asignatura Big Data y Analítica de Datos, periodo 2026-20.
 
-| Integrante | Rol |
-|---|---|
-| **Sinacay Nuñez, Benjamin** | Coordinación |
-| **Casanova Chumpitaz, Angel Francisco** | Análisis y modelado |
-| **León García, Axel Erico** | Análisis y modelado |
-| **Carruitero Ortiz, Soraya Del Pilar** | Calidad y documentación |
-| **Medina Sixce, Darli Manuel** | Ingeniería de datos |
+La solución implementa un pipeline batch para ingerir, verificar, transformar y analizar datos públicos de OSIPTEL e INEI. Integra un Data Lake en Hadoop HDFS, procesamiento con Apache Spark, un modelo predictivo de conexiones fijas y una capa de consumo dimensional que alimenta el dashboard **OSIPTEL NEXUS**.
 
----
+El proyecto evolucionó desde un entorno de desarrollo on-premise con Debian, VirtualBox y YARN hacia un despliegue compartido en Oracle Cloud Infrastructure (OCI), con almacenamiento distribuido e inferencia y consumo mediante Spark Standalone. El objetivo es apoyar la identificación de cambios en el mercado, la transición tecnológica y el seguimiento de las diferencias territoriales y de acceso a internet en los hogares.
 
-## 🏗️ Arquitectura y Diagrama del Pipeline
+## Contenido
 
-El siguiente diagrama detalla la arquitectura de extremo a extremo: fuentes multiformato (estructurada y no estructuradas), orquestación secuencial e idempotente, almacenamiento distribuido en el Data Lake (HDFS) y respaldo local organizados por capas (**Raw**, **Silver**, **Gold**), auditoría de evidencias, benchmarks de rendimiento/escalabilidad y explotación analítica con modelo predictivo base.
+- [Equipo](#equipo-del-proyecto)
+- [Objetivos y alcance](#objetivos-y-alcance)
+- [Fuentes de datos](#fuentes-de-datos)
+- [Arquitectura](#arquitectura-de-la-solución)
+- [Ingeniería de datos](#ingeniería-de-datos)
+- [Analítica y Machine Learning](#analítica-y-machine-learning)
+- [Modelo dimensional y KPIs](#modelo-dimensional-y-kpis)
+- [Dashboard](#dashboard-osiptel-nexus)
+- [Rendimiento y validación](#rendimiento-y-validación)
+- [Estructura y documentación](#estructura-del-repositorio)
+- [Guía de ejecución](#guía-de-ejecución)
+- [Gobierno y alcance técnico](#gobierno-seguridad-y-alcance-técnico)
+
+## Equipo del proyecto
+
+| Integrante | Rol | Contribución |
+|---|---|---|
+| Sinacay Nuñez, Benjamin | Coordinación | Planificación, riesgos, decisiones técnicas e integración de entregables. |
+| Medina Sixce, Darli Manuel | Ingeniería de datos | Entorno on-premise, ingesta inicial, Silver/Gold, calidad y benchmarks de escalabilidad. |
+| Casanova Chumpitaz, Angel Francisco | Ingeniería de datos | Migración a OCI, Bronze versionado, Gold histórico, mart documental e interfaz web. |
+| León García, Axel Erico | Análisis y modelado | EDA, validación temporal, Random Forest, constelación dimensional, KPIs, migración de inferencia y consumo a Spark Standalone. |
+| Carruitero Ortiz, Soraya Del Pilar | Calidad y documentación | Reglas de calidad, trazabilidad, gobernanza y documentación técnica. |
+
+## Objetivos y alcance
+
+**Objetivo general:** implementar una solución Big Data reproducible que transforme fuentes institucionales heterogéneas en productos analíticos verificables y estimaciones trimestrales de conexiones fijas por territorio, como apoyo a estudios y decisiones de seguimiento regulatorio.
+
+- Consolidar las fuentes mediante un pipeline por lotes con controles de calidad, versiones y trazabilidad.
+- Analizar la evolución del stock de conexiones, la composición tecnológica y las diferencias de acceso a internet en hogares, respetando la granularidad de cada fuente.
+- Evaluar modelos predictivos con partición cronológica y publicar indicadores y estimaciones mediante un dashboard integrado.
+
+La solución es un prototipo académico basado en datos públicos; no constituye un sistema oficial de OSIPTEL ni acredita decisiones regulatorias adoptadas por la institución.
+
+## Fuentes de datos
+
+| ID | Fuente | Formato | Inventario ingerido | Uso |
+|---|---|---|---:|---|
+| F1 | [Conexiones de internet fijo — OSIPTEL](https://www.datosabiertos.gob.pe/dataset/cantidad-de-conexiones-de-internet-fijo-mensual-osiptel) | XLSX | 141 106 filas | Histórico nacional, territorial y predicción. |
+| F2 | [Mandatos y actos regulatorios — OSIPTEL](https://www.osiptel.gob.pe/portal-de-operadoras/mandatos/) | PDF | 142 archivos | Contexto documental y menciones verificadas. |
+| F3 | [Reportes estadísticos — OSIPTEL](https://www.gob.pe/institucion/osiptel/colecciones/1377-reporte-estadistico) | PDF | 103 archivos | Cifras estadísticas contextualizadas. |
+| F4 | [Boletines TIC en hogares — INEI](https://m.inei.gob.pe/bibliotecavirtual/boletines/tecnologias-de-la-informacion-tic/1/) | PDF | 89 archivos | Indicadores de acceso a internet en hogares por ámbito. |
+
+**Inventario de referencia:** 1 XLSX y 334 PDF (335 archivos), aproximadamente 409 MB de fuentes originales. F1 abarca diciembre de 1999 a marzo de 2026, con periodicidad irregular en el histórico inicial. El inventario de documentos efectivamente ingeridos es el que se utiliza para los conteos del pipeline.
+
+El stock de conexiones fijas y el porcentaje de hogares con internet son medidas diferentes. Los indicadores del INEI no se imputan a departamentos cuando su desagregación no lo permite.
+
+## Arquitectura de la solución
+
+### Arquitectura final en OCI
 
 ```mermaid
-flowchart TD
-    subgraph Fuentes["0. Fuentes de Datos Originales"]
-        GDrive["Google Drive (ZIP Remoto)<br>• XLSX Conexiones Fijas OSIPTEL (141,106 filas)<br>• PDFs Mandatos de Infraestructura OSIPTEL (142 docs)<br>• PDFs Reportes Estadísticos OSIPTEL (103 docs)<br>• PDFs Informes Técnicos TIC - ENAHO INEI (89 docs)"]
-    end
-
-    subgraph Orquestador["Orquestador Central: run_pipeline.py"]
-        direction TB
-
-        subgraph Fase1["FASE 1: RAW / INGESTIÓN"]
-            D1["<b>download_raw.py</b><br><code>download_raw_data()</code><br>Descarga con gdown, descompresión<br>y limpieza en staging local"]
-            D2["<b>ingest_osiptel.py</b><br><code>ingest_osiptel_sources()</code><br>Transferencia en lotes a HDFS<br>y generación de manifest.json"]
+flowchart LR
+    F1["F1 · OSIPTEL<br/>Conexiones XLSX"]
+    F234["F2–F4 · OSIPTEL e INEI<br/>Documentos PDF"]
+    subgraph OCI["Oracle Cloud Infrastructure · Ubuntu ARM64"]
+        direction LR
+        ING["Ingesta batch<br/>Staging y SHA-256"]
+        subgraph HDFS["Hadoop HDFS 3.5.0"]
+            direction TB
+            NN["NameNode"]
+            DN1["DataNode 1"]
+            DN2["DataNode 2"]
+            DN3["DataNode 3"]
+            NN -.-> DN1
+            NN -.-> DN2
+            NN -.-> DN3
+            RAW[("Bronze / Raw")]
+            SIL[("Silver versionado")]
+            GOLD[("Gold F1<br/>Nacional y territorial")]
+            MART[("Mart documental<br/>F2–F4")]
+            RF[("Modelo RF entrenado")]
+            OUT[("Resultados Parquet<br/>12 tablas")]
         end
-
-        subgraph Fase2["FASE 2: SILVER / ESTANDARIZACIÓN Y CALIDAD"]
-            P1["<b>parse_to_silver.py</b><br><code>process_general_silver()</code><br>• Lectura binaria Spark/YARN de PDFs<br>• Metadatos estructurados en HDFS"]
-            P2["<b>parse_inei_to_silver.py</b><br><code>process_inei_silver()</code><br>• Extracción regex del Cuadro N° 1 (pypdf)<br>• 44 trimestres ENAHO (2014–2024)"]
-            P3["<b>parse_regulatory_to_silver.py</b><br><code>process_regulatory_silver()</code><br>• Extracción de expedientes (142 mandatos)<br>• Clasificación temática (103 reportes)<br>• Métricas agregadas por año"]
-            P4["<b>parse_conexiones_to_silver.py</b><br><code>process_conexiones_silver()</code><br>• Normalización NFKD y tipado Spark<br>• Cuarentena de nulos críticos (201 filas)<br>• Deduplicación exacta (2,486 eliminados)<br>• Detección IQR de atípicos (20,271)<br>• Particionado Hive Snappy por anio"]
+        ETL["Ingeniería de datos<br/>Calidad y transformación"]
+        CUR["Extracción y cotejo<br/>documental"]
+        DRIVER["Ejecutor Bash / spark-submit<br/>Driver"]
+        subgraph SPARK["Spark Standalone 4.3.0"]
+            direction TB
+            SM["Spark Master"]
+            W1["Worker 1"]
+            W2["Worker 2"]
+            W3["Worker 3"]
+            SM --> W1
+            SM --> W2
+            SM --> W3
         end
-
-        subgraph Fase3["FASE 3: GOLD / MODELADO E INTEGRACIÓN"]
-            G1["<b>integrate_gold.py</b><br><code>build_gold_dataset()</code><br>• Filtrado de stock a cierre de trimestre<br>• Cruce multifuente (OSIPTEL + INEI + Regulatorio)<br>• Cálculo de adopción FTTH (% fibra)<br>• Persistencia HDFS y réplica local"]
-        end
+        INF["Inferencia Random Forest"]
+        CONS["Modelo dimensional y KPIs"]
+        PUB["Validación y publicación JSON"]
+        UI["OSIPTEL NEXUS<br/>Panel web :8767"]
+        ING --> RAW
+        RAW --> ETL --> SIL --> GOLD
+        RAW --> CUR --> MART
+        DRIVER -->|"Spark RPC :7077"| SM
+        DRIVER --> INF
+        GOLD --> INF
+        RF --> INF
+        INF --> CONS
+        GOLD --> CONS
+        MART -->|"F4 verificado"| CONS
+        SPARK -.-> INF
+        SPARK -.-> CONS
+        CONS --> OUT
+        CONS --> PUB --> UI
+        MART -.->|"Consulta documental"| UI
     end
-
-    subgraph DataLake["Data Lake Distribuido (HDFS) y Almacenamiento Local"]
-        HDFS_Raw[("<b>HDFS /data/raw/</b><br>• conexiones_internet_fijo/ (1 XLSX)<br>• osiptel_pdfs/ (142 PDFs)<br>• reportes_osiptel/ (103 PDFs)<br>• dataset_inei/ (89 PDFs)")]
-        HDFS_Silver[("<b>Capa Silver (HDFS y data/silver/)</b><br>• conexiones_internet_fijo.parquet (138,419)<br>• inei_indicadores.parquet (44 trimestres)<br>• osiptel_mandatos_detalle/metricas.parquet (142)<br>• osiptel_reportes_detalle/metricas.parquet (103)<br>• osiptel_textos_limpios / reportes_limpios.parquet")]
-        HDFS_Quarantine[("<b>HDFS Cuarentena</b><br>/data/silver/conexiones_rechazados.parquet<br>(201 registros con nulos críticos)")]
-        Local_Gold[("<b>Capa Gold Analítica</b><br>HDFS: /data/gold/brecha_digital_consolidada.parquet<br>Local: data/gold/brecha_digital_osiptel.parquet<br>(1,177 registros × 15 columnas)")]
-        Evidencias[("<b>Auditoría y Evidencias (evidence/)</b><br>• perfil_datos.md<br>• reporte_conexiones.json<br>• reporte_inei.json<br>• reporte_regulatorio.json<br>• reporte_gold.json<br>• reporte_escalabilidad.json<br>• reporte_escalabilidad_pdf.json")]
-    end
-
-    subgraph Benchmarks["Optimización y Escalabilidad (scripts/)"]
-        B1["<b>benchmark_opt.py</b><br>• Shuffle Partitions (200 → 8): <b>+76.59%</b><br>• Partition Pruning por anio: <b>+18.85%</b>"]
-        B2["<b>test_scalability.py</b><br>• 1x: 138k filas (9.55 s)<br>• 10x: 1.38M filas (4.80 s)<br>• 100x: 13.84M filas (10.35 s)<br>Throughput: 1.34M filas/s"]
-        B3["<b>test_unstructured_scalability.py</b><br>• 1x: 6 PDFs / 126 págs (0.70 s)<br>• 10x: 60 PDFs / 1,260 págs (9.25 s)<br>• 100x: 600 PDFs / 12,600 págs (90.68 s)<br>Throughput: 6.62 PDFs/s"]
-    end
-
-    subgraph Consumo["FASE 4: CONSUMO Y EXPLOTACIÓN ANALÍTICA"]
-        Jupyter["<b>01_analisis_brecha_digital_gold.ipynb</b><br><i>JupyterLab (:8888)</i><br>• <b>Autocarga y Self-Healing</b> (dispara pipeline si falta Gold)<br>• <b>EDA Multivariado:</b> 4 gráficos (FTTH, ranking, competencia, INEI)<br>• <b>Correlación Oferta-Demanda:</b> r = 0.9458<br>• <b>Modelo Predictivo Base:</b> Regresión Lineal OLS (R² = 0.5790, MAE = 17.41%)"]
-    end
-
-    %% Flujo de datos
-    GDrive --> D1
-    D1 --> D2
-    D2 --> HDFS_Raw
-    HDFS_Raw --> P1
-    HDFS_Raw --> P2
-    HDFS_Raw --> P3
-    HDFS_Raw --> P4
-    P1 --> HDFS_Silver
-    P2 --> HDFS_Silver
-    P2 --> Evidencias
-    P3 --> HDFS_Silver
-    P3 --> Evidencias
-    P4 --> HDFS_Silver
-    P4 --> HDFS_Quarantine
-    P4 --> Evidencias
-    HDFS_Silver --> G1
-    G1 --> Local_Gold
-    G1 --> Evidencias
-    Local_Gold --> Jupyter
-
-    %% Benchmarks y validaciones
-    HDFS_Silver -.-> B1
-    HDFS_Silver -.-> B2
-    HDFS_Raw -.-> B3
-    B2 -.-> Evidencias
-    B3 -.-> Evidencias
+    F1 --> ING
+    F234 --> ING
+    DEV["Desarrollo local · Debian / Jupyter<br/>EDA, entrenamiento y evaluación"]
+    DEV -.->|"Artefacto entrenado"| RF
+    USR["Usuario autorizado<br/>Navegador"]
+    UI -->|"Túnel SSH / HTTP local"| USR
 ```
 
----
+Las flechas representan el flujo lógico de datos y ejecución. NameNode y DataNodes sustentan el almacenamiento HDFS; Spark Master coordina recursos y los Workers alojan ejecutores. Las operaciones de inferencia y consumo leen y escriben en HDFS mediante Spark.
 
-## 📁 Estructura del Repositorio
+### Evolución del entorno
+
+| Componente | Hito 1: on-premise | Versión final: OCI |
+|---|---|---|
+| Anfitrión | Windows + VirtualBox, VM Debian 12 | Una instancia Ubuntu 20.04 ARM64, Docker Compose |
+| Hadoop HDFS | 3.3.6; un DataNode | 3.5.0; un NameNode y tres DataNodes |
+| Spark | 3.5.1; YARN | 4.3.0; Standalone para la analítica |
+| Recursos de analítica | Entorno local de experimentación | Un Master y tres Workers |
+| Modelo predictivo | Regresión lineal inicial de porcentaje de fibra | Random Forest de variación de conexiones |
+| Consumo | JupyterLab / notebooks | Parquet, JSON y dashboard OSIPTEL NEXUS |
+
+En OCI, cada Worker ofrece un núcleo lógico y 1024 MiB de memoria para ejecutores. Las aplicaciones analíticas utilizaron tres ejecutores, uno por Worker, con un núcleo y 512 MiB cada uno. El clúster anuncia tres núcleos en total y 3072 MiB de capacidad para ejecutores aportada por los Workers.
+
+El entrenamiento y la experimentación se realizaron en Debian/Jupyter. La ejecución distribuida en OCI corresponde a la inferencia del modelo entrenado y a la capa de consumo. Los tres DataNodes y tres Workers son nodos lógicos en contenedores de una misma instancia, no máquinas físicas independientes.
+
+## Ingeniería de datos
+
+### 1. Ingesta y Bronze / Raw
+
+La primera etapa utiliza un staging local, conserva los originales y registra los archivos en un manifiesto. El entorno on-premise emplea `download_raw.py`, `ingest_osiptel.py` y `run_pipeline.py`.
+
+En OCI se implementó una ingesta reanudable con `ingest_da_oci.py`, comprobación SHA-256 del paquete y de los archivos almacenados en HDFS, bloqueo por corrida y cuarentena de copias incompletas. Las publicaciones se identifican mediante versiones inmutables y controles de integridad.
+
+### 2. Silver y control de calidad
+
+| Control aplicado a F1 | Resultado |
+|---|---:|
+| Filas originales | 141 106 |
+| Duplicados exactos | 2 486 |
+| Filas únicas después de deduplicar | 138 620 |
+| Filas sin departamento | 201 |
+| Filas únicas con departamento | 138 419 |
+| Completitud territorial de Gold territorial | 100 % |
+
+Conciliación: `141 106 = 138 419 + 2 486 + 201`.
+
+Las 201 filas sin desagregación territorial se excluyen de la serie territorial, pero se conservan en la serie nacional de Gold v2. No se imputan departamentos ni se eliminan automáticamente valores extremos. En el Hito 1 se conservaron 1264 conflictos de clave y se marcaron 20 271 atípicos mediante IQR para auditoría.
+
+Las transformaciones utilizan esquemas explícitos, normalización de textos, controles de no negatividad, deduplicación y persistencia en Parquet. Los documentos se procesan mediante extracción de texto y metadatos con referencia a archivo, página y SHA-256.
+
+### 3. Gold histórico y mart documental
+
+La versión final sustituye el Gold consolidado del Hito 1 (1177 filas) por productos separados según su granularidad. Las conexiones son una variable de stock: se selecciona el cierre trimestral para el análisis temporal, sin sumar los stocks de distintos meses.
+
+| Producto final | Filas | Granularidad |
+|---|---:|---|
+| `osiptel_historico_nacional_f1` | 71 | Periodo nacional |
+| `osiptel_historico_territorial_f1` | 129 225 | Periodo, territorio, operador, tecnología, segmento y velocidad |
+| `f4_hogares_internet_narrativa_verificados` | 20 | Cinco trimestres × cuatro ámbitos geográficos |
+
+El Gold histórico F1 utiliza la versión `v2_b6e4155ae58e8f9106d8`. El mart documental curado utiliza `v1_17b651ac372a96fb18fa` y contiene seis productos:
+
+| Producto documental | Filas | Interpretación |
+|---|---:|---|
+| Menciones F2 verificadas | 287 | Menciones en documentos, no mandatos concedidos. |
+| Cifras F3 contextualizadas | 12 | Valores con unidad y contexto verificados. |
+| Indicadores F4 narrativos | 20 | Cifras de hogares utilizadas en analítica. |
+| Series F4 separadas para revisión | 74 | Fuera del consumo de indicadores verificados. |
+| Grupos F4 en conflicto | 102 | Excluidos de cifras validadas. |
+| Comparación nacional F1–F4 | 5 | Comparación descriptiva; junio 2026 solo dispone de F4 en el snapshot analizado. |
+
+### 4. Organización del Data Lake
+
+| Zona | Ruta de referencia en OCI | Formato |
+|---|---|---|
+| Bronze / Raw | `/data/raw/` | XLSX, PDF, manifiestos |
+| Silver | `/data/silver/` | Parquet versionado |
+| Gold F1 nacional | `/data/gold/osiptel_historico_nacional_f1/` | Parquet |
+| Gold F1 territorial | `/data/gold/osiptel_historico_territorial_f1/` | Parquet |
+| Mart documental | `/data/mart_documental_curado/` | Parquet |
+| Modelo operativo | `/user/spark/osiptel_analitica_cluster/models/random_forest_operativo/` | Spark MLlib PipelineModel |
+| Resultados analíticos | `/user/spark/osiptel_analitica_cluster/results/` | Parquet por ejecución |
+
+El factor de replicación de tres se verificó para el modelo y los resultados analíticos. No implica que todos los archivos originales del Data Lake tengan ese mismo factor.
+
+## Analítica y Machine Learning
+
+### Análisis exploratorio (EDA)
+
+Se desarrollaron cinco visualizaciones sobre Gold F1 y el mart verificado F4: evolución nacional, variación interanual territorial, contribuciones por operador y tecnología, participación de fibra óptica y acceso en hogares por ámbito geográfico.
+
+Hallazgos principales:
+
+- Entre diciembre de 2025 y marzo de 2026, el stock nacional pasó de 4 379 544 a 4 135 995 conexiones (−5,56 %).
+- Doce de las 25 unidades territoriales presentaron disminución interanual al cierre analizado. Ucayali registró −35,76 % en el último trimestre.
+- WOW TEL S.A.C. / fibra óptica aportó una diferencia de −304 286 conexiones al cambio reportado; esto requiere revisión y no demuestra una pérdida efectiva de clientes.
+- La fibra óptica representó 82,55 % del stock fijo en marzo de 2026. La categoría explícita aparece desde marzo de 2023 en el dataset; los periodos previos no se interpretan como ausencia de fibra.
+- En junio de 2026, el acceso a internet en hogares de Lima Metropolitana fue 84,7 %, frente a 27,1 % en el ámbito rural: 57,6 puntos porcentuales de diferencia.
+
+### Preparación del modelo predictivo
+
+El objetivo definitivo es estimar la variación absoluta de conexiones fijas del siguiente trimestre para cada uno de los 24 departamentos y Callao. Se utilizan únicamente los datos de F1 para entrenar el modelo.
+
+| Variable | Definición |
+|---|---|
+| `conexiones` | Stock observado en el corte t |
+| `crecimiento_trimestral` | Stock(t) − stock(t−1) |
+| `crecimiento_interanual` | Stock(t) − stock(t−4) |
+| `variacion_objetivo` | Stock(t+1) − stock(t), etiqueta supervisada |
+| Predicción de stock | max(0, stock(t) + variación predicha) |
+
+Se obtuvieron 1025 observaciones territorio-trimestre (25 × 41 cortes, marzo de 2016 a marzo de 2026). Tras exigir los rezagos históricos y la etiqueta futura, quedaron 900 ejemplos supervisados.
+
+| Conjunto | Periodos objetivo | Ejemplos |
+|---|---|---:|
+| Entrenamiento | Junio 2017 – diciembre 2023 | 675 |
+| Validación | Marzo – diciembre 2024 | 100 |
+| Prueba temporal | Marzo 2025 – marzo 2026 | 125 |
+
+La partición cronológica reemplaza el reparto aleatorio 80/20 del modelo de fibra del Hito 1 y evita entrenar con cortes posteriores a los evaluados. La prueba es retrospectiva, pues parte del periodo fue observado durante el EDA.
+
+### Selección del modelo
+
+Comparación sobre el mismo conjunto de validación de 2024:
+
+| Modelo | MAE (conexiones) | RMSE (conexiones) | WAPE |
+|---|---:|---:|---:|
+| Persistencia | 4 602,37 | 8 858,55 | 2,9813 % |
+| Regresión lineal | 3 011,03 | 5 238,73 | 1,9505 % |
+| **Random Forest A** | **2 682,68** | **5 124,83** | **1,7378 %** |
+| Random Forest B | 2 844,16 | 5 703,08 | 1,8424 % |
+| GBT A | 2 760,21 | 5 288,66 | 1,7880 % |
+| GBT B | 3 618,03 | 6 898,49 | 2,3437 % |
+
+Random Forest A fue seleccionado por su menor MAE, con 50 árboles, profundidad máxima 3 y semilla 42. Redujo el MAE de validación en 41,71 % frente a persistencia y 10,90 % frente a regresión lineal.
+
+### Evaluación temporal
+
+Los modelos entrenados seleccionados (Random Forest y regresión lineal) se reajustaron con entrenamiento y validación (775 ejemplos) antes de evaluar los 125 ejemplos de prueba.
+
+| Modelo | MAE | RMSE | WAPE |
+|---|---:|---:|---:|
+| Persistencia | 4 919,67 | 7 867,73 | 2,91 % |
+| Regresión lineal | 4 255,16 | 8 404,74 | 2,52 % |
+| **Random Forest A** | **3 874,60** | 8 039,97 | **2,30 %** |
+
+Random Forest obtuvo menor MAE y WAPE en prueba; persistencia registró menor RMSE. El corte de marzo de 2026 fue especialmente difícil (WAPE de RF: 8,06 %), y el error relativo fue superior al 10 % en Ucayali, Moquegua y Tumbes en el histórico de prueba. Un R² alto no equivale a un porcentaje de predicciones acertadas.
+
+### Modelo operativo e inferencia
+
+Se conserva el artefacto evaluado y un modelo operativo reajustado con las etiquetas disponibles hasta marzo de 2026. El modelo operativo `RF_A_operativo_c5cc727_v1` se almacena en HDFS y genera 25 estimaciones territoriales.
+
+| Resultado nacional | Valor |
+|---|---:|
+| Corte observado | Marzo 2026 |
+| Corte estimado | Junio 2026 |
+| Conexiones observadas | 4 135 995 |
+| Conexiones estimadas | 4 276 082 |
+| Incremento estimado | 140 087 |
+| Variación estimada | +3,39 % |
+
+Apurímac (17,86 %) y Tumbes (16,34 %) presentan las mayores tasas estimadas; Lima (0,56 %) y Callao (1,01 %), las menores. La estimación se generó retrospectivamente desde el corte de marzo y no representa una cifra oficial confirmada de junio.
+
+## Modelo dimensional y KPIs
+
+La capa de consumo implementa una **constelación dimensional de cuatro tablas de hechos, ocho dimensiones y trece relaciones**. Se conservan las granularidades de los diferentes productos sin multiplicar registros mediante cruces incompatibles.
+
+```mermaid
+erDiagram
+    dim_periodo ||--o{ fact_conexiones_nacional : periodo
+    dim_periodo ||--o{ fact_conexiones_territorial : periodo
+    dim_territorio ||--o{ fact_conexiones_territorial : territorio
+    dim_operador ||--o{ fact_conexiones_territorial : operador
+    dim_tecnologia ||--o{ fact_conexiones_territorial : tecnologia
+    dim_segmento ||--o{ fact_conexiones_territorial : segmento
+    dim_velocidad ||--o{ fact_conexiones_territorial : velocidad
+    dim_periodo ||--o{ fact_hogares_internet : periodo
+    dim_ambito ||--o{ fact_hogares_internet : ambito
+    dim_territorio ||--o{ fact_predicciones : territorio
+    dim_periodo ||--o{ fact_predicciones : periodo_origen
+    dim_periodo ||--o{ fact_predicciones : periodo_prediccion
+    dim_modelo ||--o{ fact_predicciones : modelo
+```
+
+| Tabla de hechos | Grano | Filas |
+|---|---|---:|
+| `fact_conexiones_nacional` | Periodo | 71 |
+| `fact_conexiones_territorial` | Periodo, territorio, operador, tecnología, segmento, velocidad | 126 446 |
+| `fact_hogares_internet` | Periodo y ámbito | 20 |
+| `fact_predicciones` | Territorio, periodo origen, periodo objetivo y modelo | 25 |
+
+| Dimensión | Filas | Dimensión | Filas |
+|---|---:|---|---:|
+| `dim_periodo` | 72 | `dim_territorio` | 25 |
+| `dim_operador` | 151 | `dim_tecnologia` | 7 |
+| `dim_segmento` | 2 | `dim_velocidad` | 14 |
+| `dim_ambito` | 4 | `dim_modelo` | 1 |
+
+La tabla territorial de consumo cubre desde 2016. Sus 126 446 filas corresponden a un alcance temporal distinto al Gold territorial de 129 225 filas; el histórico original permanece disponible.
+
+### Indicadores de negocio
+
+| KPI | Valor y corte | Fórmula | Frecuencia | Decisión asociada |
+|---|---|---|---|---|
+| Conexiones fijas nacionales | 4 135 995 · 2026-03 | Stock nacional al cierre | Trimestral | Monitorear evolución del servicio. |
+| Variación trimestral | −5,56 % · 2026-03 | (Stock actual / stock anterior − 1) × 100 | Trimestral | Investigar disminuciones relevantes. |
+| Participación de fibra óptica | 82,55 % · 2026-03 | Conexiones fibra / conexiones totales × 100 | Trimestral | Evaluar transición tecnológica. |
+| Brecha Lima Metropolitana – rural | 57,6 pp · 2026-06 | % hogares Lima Metropolitana − % hogares rurales | Trimestral | Priorizar estudios de acceso rural. |
+| Variación nacional estimada | +3,39 % · 2026-06 | (Conexiones predichas / observadas − 1) × 100 | Nuevo corte F1 | Priorizar seguimiento territorial. |
+
+Los responsables propuestos son analistas de mercado, supervisión, telecomunicaciones, políticas públicas y planificación. Los indicadores apoyan decisiones humanas y no asignan automáticamente inversiones ni medidas regulatorias.
+
+## Dashboard OSIPTEL NEXUS
+
+Interfaz web del proyecto desplegada en OCI. Integra la presentación de indicadores, predicciones territoriales y los productos del flujo documental.
+
+El componente analítico publica `kpis.json` y `predicciones.json` mediante directorios independientes y un enlace de publicación sustituido atómicamente. Los resultados dimensionales permanecen en HDFS.
+
+| Interfaz | Función |
+|---|---|
+| `GET /api/kpis` | Indicadores, fórmulas, periodos y metadatos de tablas |
+| `GET /api/predicciones` | Resumen nacional y 25 estimaciones territoriales |
+| Panel web · puerto 8767 | Consulta visual a través del túnel SSH autorizado |
+
+Las dos API fueron verificadas con HTTP 200 y contenido equivalente a los JSON publicados durante las pruebas analíticas. La actualización posterior de la interfaz NEXUS fue reportada por el responsable de OCI en el commit [`55e1069`](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/commit/55e1069).
+
+## Rendimiento y validación
+
+### Optimización y escalabilidad del Hito 1
+
+| Optimización | Antes | Después | Reducción del tiempo |
+|---|---:|---:|---:|
+| Shuffle partitions (200 → 8) | 2,771 s | 0,649 s | 76,6 % |
+| Partition pruning por año | 0,764 s | 0,620 s | 18,85 % |
+
+| Factor tabular | Filas | Tiempo | Rendimiento |
+|---|---:|---:|---:|
+| 1× | 138 419 | 9,55 s | 14 495 filas/s |
+| 10× | 1 384 190 | 4,80 s | 288 367 filas/s |
+| 100× | 13 841 900 | 10,35 s | 1 337 340 filas/s |
+
+| Factor documental | PDF | Páginas | Tiempo | Rendimiento |
+|---|---:|---:|---:|---:|
+| 1× | 6 | 126 | 0,697 s | 8,61 PDF/s |
+| 10× | 60 | 1260 | 9,249 s | 6,49 PDF/s |
+| 100× | 600 | 12 600 | 90,680 s | 6,62 PDF/s |
+
+El volumen replicado se usó exclusivamente para pruebas de escalabilidad, no para entrenar modelos ni calcular KPIs. La corrida tabular 1× incluye el arranque en frío de la JVM; por ello no constituye una comparación controlada de aceleración frente a 10× y 100×.
+
+### Benchmark de Gold en OCI
+
+La recomputación completa de Gold F1 obtuvo una mediana de 0,939 s, frente a 3,444 s del cálculo incremental con estado histórico preagregado (tres repeticiones y resultados equivalentes). Para el volumen actual se mantuvo la recomputación completa y el versionado de publicaciones.
+
+### Validación de la migración analítica
+
+Pruebas ejecutadas el 29 de noviembre de 2026:
+
+| Comprobación | Resultado |
+|---|---:|
+| Spark Workers activos | 3 |
+| DataNodes activos | 3 |
+| Ejecutores por aplicación analítica | 3 |
+| Bloques de la carpeta analítica validados | 86 |
+| Replicación promedio de esos bloques | 3,0 |
+| Bloques perdidos, corruptos o con replicación insuficiente | 0 |
+| Tablas Parquet equivalentes local–HDFS | 12/12 |
+| Registros comparados por versión | 126 838 |
+| Diferencias de filas | 0 |
+| Relaciones dimensionales validadas | 13 |
+| Predicciones y KPIs equivalentes | 25 y 5 |
+
+La comparación de tablas utilizó `exceptAll` en ambas direcciones, considerando la multiplicidad de las filas. También se contrastaron los reportes JSON, las cardinalidades y el contenido de las API.
+
+| Ejecución | Modalidad | Duración | Resultado |
+|---|---|---:|---|
+| UotnvU02 | Con publicación | 149 s | Exitosa |
+| Va6d0OcV | Sin publicación | 155 s | Exitosa |
+| cBoeR40Z | Con publicación | 152 s | Exitosa |
+
+Tiempo promedio: **152 segundos (2 min 32 s)**. Los tiempos corresponden a pruebas del ejecutor distribuido; no demuestran por sí mismos una ventaja de rendimiento sobre el modo local.
+
+## Estructura del repositorio
+
+Vista consolidada de los componentes desarrollados en las ramas del equipo (no representa necesariamente el contenido de una sola rama):
 
 ```text
 bigdata-osiptel-brecha-digital/
-├── run_pipeline.py                          # Orquestador central (Raw → Silver → Gold)
-├── requirements.txt                         # Dependencias de Python
-├── README.md                                # Documentación principal del proyecto
+├── README.md
+├── requirements.txt
+├── run_pipeline.py                          # Orquestador del Hito 1
+├── config/
+├── data/                                    # Manifiestos y datos de trabajo
+├── evidence/                                # Auditorías y benchmarks de ingeniería
 ├── docs/
-│   └── configuracion_entorno.md             # Guía de instalación VM Debian + Hadoop + Spark + JupyterLab
+│   ├── configuracion_entorno.md
+│   ├── README_ANALITICA.md
+│   ├── infra/
+│   │   └── docker-compose.cluster.yml        # Extensión Compose de referencia
+│   └── evidencias_cluster/                  # Evidencias filtradas y JSON
 ├── src/
-│   ├── ingestion/
-│   │   ├── download_raw.py                  # Descarga desde Google Drive y staging local
-│   │   └── ingest_osiptel.py                # Carga a HDFS (/data/raw/) y generación de manifest.json
-│   └── processing/
-│       ├── parse_to_silver.py               # Indexación distribuida de metadatos PDF en Spark/YARN
-│       ├── parse_inei_to_silver.py          # Extracción de series trimestrales ENAHO desde PDFs INEI
-│       ├── parse_regulatory_to_silver.py    # Extracción de métricas de mandatos y reportes OSIPTEL
-│       ├── parse_conexiones_to_silver.py    # Limpieza, cuarentena, deduplicación e IQR del XLSX
-│       └── integrate_gold.py                # Agregación trimestral y cruce multifuente hacia Capa Gold
-├── scripts/
-│   ├── benchmark_opt.py                     # Benchmark de Shuffle Partitions y Partition Pruning
-│   ├── test_scalability.py                  # Prueba de escalabilidad estructurada (1x, 10x, 100x)
-│   └── test_unstructured_scalability.py     # Prueba de escalabilidad no estructurada de PDFs (1x–100x)
+│   ├── ingestion/                           # Descarga e ingesta
+│   ├── processing/                          # Silver, Gold y flujo documental
+│   │   ├── osiptel_cierre/
+│   │   ├── osiptel_ingesta_pdf_v1/
+│   │   └── osiptel_pruebas/
+│   │       └── panel_pruebas.py              # Panel web y API
+│   └── analitica/
+│       ├── inferencia.py
+│       └── consumo.py
 ├── notebooks/
-│   └── 01_analisis_brecha_digital_gold.ipynb # Auditoría, EDA multivariado y modelo predictivo base
-├── data/
-│   ├── manifest.json                        # Catálogo de ingesta de los 4 datasets
-│   ├── raw/                                 # Staging local (XLSX base; PDFs ignorados en Git)
-│   └── gold/                                # Copia local Parquet de Capa Gold (generada al ejecutar)
-├── evidence/
-│   ├── perfil_datos.md                      # Perfilamiento exploratorio inicial de fuentes crudas
-│   ├── reporte_conexiones.json              # Auditoría de calidad de conexiones (Silver)
-│   ├── reporte_inei.json                    # Auditoría de extracción ENAHO (Silver)
-│   ├── reporte_regulatorio.json             # Auditoría de mandatos y reportes (Silver)
-│   ├── reporte_gold.json                    # Auditoría de consolidación (Gold)
-│   ├── reporte_escalabilidad.json           # Resultados de escalabilidad estructurada
-│   └── reporte_escalabilidad_pdf.json       # Resultados de escalabilidad no estructurada
-└── config/                                  # Directorio reservado para configuraciones del entorno
+│   ├── 01_analisis_brecha_digital_gold.ipynb  # Modelo histórico del Hito 1
+│   └── analitica/                           # Desarrollo analítico final
+│       ├── 01_analisis_exploratorio.ipynb
+│       ├── 02_modelo_base.ipynb
+│       ├── 03_modelo.ipynb
+│       ├── 04_modelo_dimensional.ipynb
+│       └── 05_validacion_cluster_distribuido.ipynb
+└── scripts/
+    ├── benchmark_opt.py
+    ├── test_scalability.py
+    ├── test_unstructured_scalability.py
+    ├── ejecutar_analitica.sh
+    ├── ejecutar_analitica_oci.sh
+    ├── ejecutar_analitica_distribuida_oci.sh
+    └── publicar_analitica_oci.sh
 ```
 
----
+### Ramas y documentación
 
-## ⚙️ Módulos del Pipeline y Funcionalidad por Archivo
+| Componente | Referencia |
+|---|---|
+| Desarrollo inicial y documentación general | [`develop`](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/tree/develop) |
+| Ingeniería de datos OCI y dashboard NEXUS | [`feature/oci-bronze`](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/tree/feature/oci-bronze) |
+| Analítica final y ejecución distribuida | [`feature/analitica`](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/tree/feature/analitica) |
+| Guía técnica de analítica | [README_ANALITICA.md](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/blob/feature/analitica/docs/README_ANALITICA.md) |
+| Notebooks finales | [notebooks/analitica/](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/tree/feature/analitica/notebooks/analitica) |
+| Configuración de infraestructura | [docker-compose.cluster.yml](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/blob/feature/analitica/docs/infra/docker-compose.cluster.yml) |
+| Evidencias distribuidas | [docs/evidencias_cluster/](https://github.com/BeennSn/bigdata-osiptel-brecha-digital/tree/feature/analitica/docs/evidencias_cluster) |
+| Instalación histórica on-premise | [configuracion_entorno.md](docs/configuracion_entorno.md) |
 
-El script [`run_pipeline.py`](run_pipeline.py) opera como el **orquestador central** del proyecto. Ejecuta de forma determinista, modular e idempotente las 3 fases del procesamiento distribuido:
+Los enlaces identifican las ramas en las que se documentaron los componentes, independientemente de su integración posterior en una rama común.
 
-### 1. Ingesta y Staging (Fase Raw)
-* **[`src/ingestion/download_raw.py`](src/ingestion/download_raw.py) (`download_raw_data`):**
-  * Descarga el paquete de fuentes crudas desde Google Drive mediante `gdown`.
-  * Descomprime y normaliza en el staging local (`data/raw/datos/`), depurando metadatos de macOS (`__MACOSX`, `.DS_Store`, `._*`).
-  * Implementa control de persistencia idempotente (omite la descarga si ya existen los archivos locales).
-* **[`src/ingestion/ingest_osiptel.py`](src/ingestion/ingest_osiptel.py) (`ingest_osiptel_sources`):**
-  * Transfiere en lotes los 4 datasets originales hacia HDFS (`/data/raw/conexiones_internet_fijo/`, `/data/raw/osiptel_pdfs/`, `/data/raw/dataset_inei/`, `/data/raw/reportes_osiptel/`).
-  * Genera el catálogo de auditoría [`data/manifest.json`](data/manifest.json) con metadatos de origen/destino, conteo y listado completo de los archivos ingeridos (1 XLSX y 334 PDFs en total).
+## Guía de ejecución
 
-### 2. Procesamiento, Limpieza y Calidad (Fase Silver)
-* **[`src/processing/parse_to_silver.py`](src/processing/parse_to_silver.py) (`process_general_silver`):**
-  * Módulo distribuido en PySpark sobre YARN que lee los PDFs de HDFS en formato `binaryFile`, filtra contra el manifiesto y persiste metadatos estructurados en `/data/silver/osiptel_textos_limpios.parquet` (mandatos) y `/data/silver/osiptel_reportes_limpios.parquet` (reportes estadísticos).
-* **[`src/processing/parse_inei_to_silver.py`](src/processing/parse_inei_to_silver.py) (`process_inei_silver`):**
-  * Extrae mediante `pypdf` y expresiones regulares las tablas trimestrales del *Cuadro N° 1* de 4 informes técnicos clave de la encuesta ENAHO (serie 2014–2024: **44 trimestres** nacionales).
-  * Extrae 5 indicadores (`internet_pct`, `computadora_pct`, `telefonia_fija_pct`, `telefonia_movil_pct`, `tv_cable_pct`), deduplica por `(anio, trimestre)` conservando la versión más reciente, guarda en `data/silver/inei_indicadores.parquet`, sincroniza en HDFS (`/data/silver/inei_indicadores.parquet`) y genera [`evidence/reporte_inei.json`](evidence/reporte_inei.json).
-* **[`src/processing/parse_regulatory_to_silver.py`](src/processing/parse_regulatory_to_silver.py) (`process_regulatory_silver`):**
-  * Procesa los **142 PDFs** de mandatos de compartición de infraestructura (2018–2026) extrayendo año y número de expediente con `pypdf`, y los **103 PDFs** de reportes estadísticos de mercado (2013–2025) clasificándolos por tema de supervisión.
-  * Genera las tablas de detalle y agregación anual en `data/silver/` (`osiptel_mandatos_detalle.parquet`, `osiptel_mandatos_metricas.parquet`, `osiptel_reportes_detalle.parquet`, `osiptel_reportes_metricas.parquet`) y exporta [`evidence/reporte_regulatorio.json`](evidence/reporte_regulatorio.json).
-* **[`src/processing/parse_conexiones_to_silver.py`](src/processing/parse_conexiones_to_silver.py) (`process_conexiones_silver`):**
-  * Procesa el dataset estructurado principal de internet fijo (**141,106 registros crudos**, dic. 1999 – mar. 2026).
-  * **Normalización Textual y Tipado:** Estandariza textos con NFKD (mayúsculas y sin tildes), separa prefijos de código en `tecnologia` y `rango_velocidad`, y aplica esquema explícito `StructType` en Spark.
-  * **Control de Calidad y Cuarentena:** Aísla **201 filas** con nulos en campos críticos (`mes`, `empresa`, `departamento` o `conexiones`) en `/data/silver/conexiones_rechazados.parquet` con su `motivo_rechazo`.
-  * **Deduplicación y Conflictos:** Elimina **2,486 duplicados exactos** y audita **1,264 conflictos de clave** sin pérdida de datos.
-  * **Detección de Atípicos (IQR):** Marca **20,271 registros** con volúmenes extremos por `(empresa, tecnologia)` mediante `es_atipico = True` sin eliminarlos.
-  * **Particionado Hive:** Persiste **138,419 filas válidas** en HDFS particionadas por `anio` con compresión Snappy y genera [`evidence/reporte_conexiones.json`](evidence/reporte_conexiones.json).
+### 1. Desarrollo local y reproducción del Hito 1
 
-### 3. Modelado e Integración Analítica (Fase Gold)
-* **[`src/processing/integrate_gold.py`](src/processing/integrate_gold.py) (`build_gold_dataset`):**
-  * **Tratamiento Stock vs. Flujo:** Filtra exclusivamente los meses de cierre de trimestre (`03`, `06`, `09`, `12`) para evitar triplicar abonados acumulados en el trimestre.
-  * **Agregación y Feature Engineering:** Consolida por `(anio, trimestre, departamento)` calculando `total_conexiones`, `conexiones_fibra_optica`, `conexiones_cablemodem`, `pct_fibra_optica` y `total_operadoras_activas`.
-  * **Cruce Multifuente (4 fuentes):** Aplica `LEFT JOIN` con los indicadores trimestrales del INEI por `(anio, trimestre)` y con las métricas anuales de mandatos y reportes de OSIPTEL por `anio`, etiquetando `estado_integracion` (`CONSOLIDADO_TOTAL_MULTI_FUENTE` / `SIN_DATO_INEI`).
-  * **Persistencia:** Escribe la Capa Gold en HDFS (`/data/gold/brecha_digital_consolidada.parquet`, Snappy particionado por `anio`), genera la copia local en `data/gold/brecha_digital_osiptel.parquet` (**1,177 registros × 15 columnas**, 28 departamentos, 15 años) y exporta [`evidence/reporte_gold.json`](evidence/reporte_gold.json).
+Consultar la [guía de configuración del entorno](docs/configuracion_entorno.md) para preparar Debian 12, Hadoop 3.3.6, Spark 3.5.1 y JupyterLab.
 
-### 4. Scripts de Rendimiento y Escalabilidad (`scripts/`)
-* **[`scripts/benchmark_opt.py`](scripts/benchmark_opt.py):** Compara experimentalmente en Spark `spark.sql.shuffle.partitions` (200 por defecto vs. 8 ajustadas al clúster) y la lectura con *Partition Pruning* por `anio`.
-* **[`scripts/test_scalability.py`](scripts/test_scalability.py):** Evalúa la escalabilidad del flujo analítico estructurado sobre réplicas **1x** (138k), **10x** (1.38M) y **100x** (13.84M filas) en HDFS, limpiando los archivos temporales al concluir.
-* **[`scripts/test_unstructured_scalability.py`](scripts/test_unstructured_scalability.py):** Evalúa la escalabilidad de extracción no estructurada con una muestra balanceada de 2 PDFs por fuente (**1x = 6**, **10x = 60**, **100x = 600 PDFs**).
+En un entorno local propio, con las dependencias y los servicios Hadoop ya configurados:
 
-### 5. Consumo Analítico y Modelo Predictivo (`notebooks/`)
-* **[`notebooks/01_analisis_brecha_digital_gold.ipynb`](notebooks/01_analisis_brecha_digital_gold.ipynb):**
-  * **Autocarga y Self-Healing:** Detecta dinámicamente el directorio raíz del repositorio y, si falta la Capa Gold local, ejecuta automáticamente `run_pipeline.py`.
-  * **Auditoría y KPIs Nacionales:** Resume las métricas de calidad Silver/Gold e indicadores macro (al 2026-T1: **4,135,995** conexiones fijas totales, **3,414,062** en fibra óptica y **82.55%** de penetración FTTH).
-  * **EDA Multivariado (4 gráficos):** Transición tecnológica trimestral (Fibra vs. Cablemódem), ranking departamental de brecha digital, relación entre competencia de operadoras y adopción de fibra, y convergencia oferta OSIPTEL vs. demanda de hogares INEI ($r = 0.9458$).
-  * **Modelo Predictivo Base:** Regresión lineal multivariada (`scikit-learn`) para predecir `pct_fibra_optica` ($R^2 = 0.5790$, $\text{MAE} = 17.41\%$).
-
----
-
-## 📊 Matriz de Capas del Data Lake
-
-| Capa | Ruta en HDFS / Local | Formato | Particionamiento | Registros / Volumen | Rol en la Arquitectura |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Raw** | `hdfs:///data/raw/conexiones_internet_fijo/` | XLSX | Directorio | 1 archivo (141,106 filas) | Ingesta cruda inmutable de conexiones fijas OSIPTEL (1999–2026). |
-| **Raw** | `hdfs:///data/raw/osiptel_pdfs/` | PDF | Directorio | 142 archivos | Mandatos de compartición de infraestructura OSIPTEL (2018–2026). |
-| **Raw** | `hdfs:///data/raw/reportes_osiptel/` | PDF | Directorio | 103 archivos | Reportes estadísticos y notas de supervisión OSIPTEL (2013–2025). |
-| **Raw** | `hdfs:///data/raw/dataset_inei/` | PDF | Directorio | 89 archivos | Informes técnicos TIC de la encuesta ENAHO - INEI. |
-| **Silver** | `hdfs:///data/silver/conexiones_internet_fijo.parquet` | Parquet Snappy | `anio` (Hive) | 138,419 filas | Conexiones limpias, normalizadas, deduplicadas y con marca IQR. |
-| **Silver** | `hdfs:///data/silver/conexiones_rechazados.parquet` | Parquet Snappy | Ninguno | 201 filas | **Cuarentena:** Registros aislados con nulos en campos críticos. |
-| **Silver** | `hdfs:///data/silver/inei_indicadores.parquet`<br>`data/silver/inei_indicadores.parquet` | Parquet | Ninguno | 44 trimestres | Serie histórica trimestral nacional ENAHO (2014–2024, 5 indicadores TIC). |
-| **Silver** | `data/silver/osiptel_mandatos_detalle.parquet`<br>`data/silver/osiptel_mandatos_metricas.parquet` | Parquet | Ninguno | 142 docs / 9 años | Expedientes de mandatos y métricas regulatorias agregadas por año. |
-| **Silver** | `data/silver/osiptel_reportes_detalle.parquet`<br>`data/silver/osiptel_reportes_metricas.parquet` | Parquet | Ninguno | 103 docs / 12 años | Clasificación temática de reportes y conteos anuales de supervisión. |
-| **Silver** | `hdfs:///data/silver/osiptel_textos_limpios.parquet`<br>`hdfs:///data/silver/osiptel_reportes_limpios.parquet` | Parquet | Ninguno | 142 + 103 docs | Metadatos binarios indexados en Spark/YARN para trazabilidad documental. |
-| **Gold** | `hdfs:///data/gold/brecha_digital_consolidada.parquet`<br>`data/gold/brecha_digital_osiptel.parquet` | Parquet Snappy | `anio` (Hive) | 1,177 registros × 15 cols | **Capa Analítica Consolidada:** Cruce trimestral departamental de las 4 fuentes. |
-
----
-
-## ⚡ Resultados Empíricos de Rendimiento y Escalabilidad
-
-Mediciones ejecutadas sobre el clúster en la Máquina Virtual Debian (ver guía de entorno en [`docs/configuracion_entorno.md`](docs/configuracion_entorno.md) y perfil de datos en [`evidence/perfil_datos.md`](evidence/perfil_datos.md)):
-
-### 1. Optimizaciones en Apache Spark ([`scripts/benchmark_opt.py`](scripts/benchmark_opt.py))
-* **Shuffle Partitions (200 → 8 particiones):** Reducción de tiempo de **2.771 s** a **0.649 s** → **+76.59% de aceleración** al eliminar sobrecarga de planificación y contención de hilos.
-* **Partition Pruning (Lectura particionada por `anio`):** Reducción de tiempo de **0.764 s** a **0.620 s** → **+18.85% de mejora** al consultar únicamente la partición del año requerido.
-
-### 2. Prueba de Escalabilidad Estructurada ([`evidence/reporte_escalabilidad.json`](evidence/reporte_escalabilidad.json))
-| Factor | Registros Evaluados | Tiempo de Procesamiento | Throughput | Comportamiento |
-| :---: | :---: | :---: | :---: | :--- |
-| **1x** | 138,419 filas | 9.55 s | 14,495 filas/s | Calentamiento inicial de JVM y Catalyst Optimizer. |
-| **10x** | 1,384,190 filas | 4.80 s | 288,367 filas/s | Procesamiento vectorizado en memoria distribuida. |
-| **100x** | **13,841,900 filas** | **10.35 s** | **1,337,340 filas/s** | **Escalabilidad de alto rendimiento** en Spark. |
-
-### 3. Prueba de Escalabilidad No Estructurada ([`evidence/reporte_escalabilidad_pdf.json`](evidence/reporte_escalabilidad_pdf.json))
-| Factor | Documentos PDF | Páginas Procesadas | Tiempo de Extracción | Throughput |
-| :---: | :---: | :---: | :---: | :---: |
-| **1x** | 6 PDFs base | 126 páginas | 0.70 s | 8.61 PDFs/s (180.9 págs/s) |
-| **10x** | 60 PDFs | 1,260 páginas | 9.25 s | 6.49 PDFs/s (136.2 págs/s) |
-| **100x** | **600 PDFs** | **12,600 páginas** | **90.68 s** | **6.62 PDFs/s (139.0 págs/s)** |
-
----
-
-## 📈 Resultados del Modelo Predictivo Base (Baseline Model)
-
-Entrenado en el notebook [`notebooks/01_analisis_brecha_digital_gold.ipynb`](notebooks/01_analisis_brecha_digital_gold.ipynb) bajo partición **80% Train / 20% Test** con Regresión Lineal OLS:
-
-* **Variable Objetivo ($y$):** Tasa departamental de adopción de fibra óptica (`pct_fibra_optica`).
-* **Variables Predictoras ($X$):** `anio_num`, `trimestre`, `total_operadoras_activas`, `total_conexiones`.
-* **Métricas de Evaluación:**
-  * **$R^2$ (Coeficiente de Determinación):** **0.5790** (57.90% de la varianza explicada).
-  * **MAE (Error Absoluto Medio):** **17.41%**.
-  * **RMSE (Raíz del Error Cuadrático Medio):** **20.81%**.
-* **Hallazgo Clave:** Controlando por año, trimestre y volumen total de conexiones, cada operadora activa adicional en un departamento se asocia con un incremento de **+0.93 puntos porcentuales** en la penetración de fibra óptica (`+0.934633`), respaldando el efecto procompetitivo de la regulación de compartición de infraestructura de OSIPTEL.
-* **Hoja de Ruta para Unidad 2:** Migración a **Spark ML Pipelines** distribuidos (`VectorAssembler`, `StandardScaler`, `CrossValidator`) y modelos no lineales (**Random Forest Regressor** y **Gradient-Boosted Trees**).
-
----
-
-## 🚀 Guía Rápida de Ejecución
-
-> Para la configuración paso a paso de la máquina virtual Debian 12, Java 11 (Temurin), Hadoop 3.3.6, Spark 3.5.1 y JupyterLab, consulta [`docs/configuracion_entorno.md`](docs/configuracion_entorno.md).
-
-### 1. Activar entorno virtual e instalar dependencias
 ```bash
 source ~/venv-bd/bin/activate
 pip install -r requirements.txt
-# Paquetes adicionales usados por los parsers PDF y el notebook analítico
-pip install pypdf scikit-learn jupyterlab
-```
-
-### 2. Iniciar servicios del clúster Hadoop
-```bash
 start-dfs.sh
 start-yarn.sh
-jps  # Debe listar: NameNode, DataNode, SecondaryNameNode, ResourceManager, NodeManager
-```
-
-### 3. Ejecutar el Pipeline de Datos
-```bash
-# Modo idempotente (aprovecha capas y reportes existentes)
+jps
 python run_pipeline.py
-
-# Modo forzado (reprocesamiento total de Raw, Silver y Gold)
-python run_pipeline.py --force
 ```
 
-### 4. Ejecutar Benchmarks de Optimización y Escalabilidad
+El ejecutor anterior corresponde al pipeline del Hito 1. No se debe utilizar para sobrescribir las publicaciones finales de OCI. Los benchmarks históricos se ejecutan por separado:
+
 ```bash
-# Optimización de Shuffle y Partition Pruning
 python scripts/benchmark_opt.py
-
-# Escalabilidad estructurada (hasta 13.84M filas)
 python scripts/test_scalability.py
-
-# Escalabilidad no estructurada (hasta 600 PDFs)
 python scripts/test_unstructured_scalability.py
 ```
 
-### 5. Iniciar JupyterLab y Explorar el Notebook
+### 2. Operación analítica final en OCI
+
+Requisitos del entorno compartido: red Docker del proyecto, HDFS 3.5.0 operativo, Spark Standalone 4.3.0 con los tres Workers registrados, imagen ARM64 `osiptel-spark-axel:4.3-py311-estable`, Python 3.11 estable, Java 21, versiones Gold/mart verificadas, modelo entrenado y permisos otorgados por el administrador.
+
+La extensión `docs/infra/docker-compose.cluster.yml` complementa los Compose base de Hadoop y Spark. No es un instalador autónomo; requiere la imagen personalizada, red y directorios del despliegue existente. La administración de los servicios compartidos corresponde al responsable de infraestructura.
+
+Desde el paquete analítico autorizado en OCI:
+
 ```bash
-jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+# Inferencia y capa de consumo, sin cambiar el dashboard
+bash scripts/ejecutar_analitica_distribuida_oci.sh
+
+# Inferencia, consumo y publicación al dashboard
+bash scripts/ejecutar_analitica_distribuida_oci.sh --publicar
 ```
-Abre `http://localhost:8888` en tu navegador y ejecuta [`notebooks/01_analisis_brecha_digital_gold.ipynb`](notebooks/01_analisis_brecha_digital_gold.ipynb).
+
+El ejecutor coordina dos aplicaciones Spark: inferencia predictiva y capa de consumo. Ambas generan resultados independientes por ejecución y validan sus salidas. Los Parquet se escriben en HDFS con réplica 3; los JSON y los registros del proceso quedan bajo el directorio local de resultados del paquete.
+
+```text
+results/pipeline_distribuido/
+├── actual -> ejecución analítica validada
+└── ejecucion.<id>/
+    ├── inferencia/predicciones.json
+    ├── consumo/kpis.json
+    └── hdfs_uri.txt
+```
+
+Los directorios de ejecución también conservan los registros técnicos. La opción `--publicar` actualiza la publicación consumida por el panel; no requiere reiniciar el dashboard para cada actualización analítica.
+
+### 3. Consulta del dashboard
+
+El acceso se realiza mediante un túnel SSH autorizado. Ejemplo con valores genéricos, desde la máquina del integrante:
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 8877:127.0.0.1:8767 USUARIO@SERVIDOR_OCI
+```
+
+Con el túnel activo, abrir `http://127.0.0.1:8877` en el navegador. El usuario y la dirección de la instancia deben ser proporcionados por el administrador; no se publican credenciales en el repositorio.
+
+Comprobación de las API de lectura:
+
+```bash
+curl http://127.0.0.1:8877/api/kpis
+curl http://127.0.0.1:8877/api/predicciones
+```
+
+### 4. Notebooks y reproducción de evidencias
+
+Los notebooks de `feature/analitica` documentan el análisis exploratorio, las referencias base, el modelo definitivo, el modelo dimensional y las pruebas de la migración distribuida.
+
+El notebook `05_validacion_cluster_distribuido.ipynb` lee las evidencias guardadas en `docs/evidencias_cluster/`. Para reproducir su análisis no es necesario encender Hadoop local, acceder a OCI ni reentrenar Random Forest. Se requieren Jupyter, pandas y matplotlib en el entorno Python:
+
+```bash
+pip install jupyterlab pandas matplotlib
+jupyter lab
+```
+
+Abrir el notebook 05, ejecutar las celdas en orden y verificar las salidas. Los notebooks de modelado anteriores requieren sus propios datos y dependencias, descritos en el README analítico.
+
+## Gobierno, seguridad y alcance técnico
+
+- **Procedencia e integridad:** manifiestos SHA-256, versiones por ruta, validaciones de esquema, conteos, conciliación de datos y marcadores de publicación.
+- **Acceso:** autenticación SSH al servidor, permisos sobre rutas y resultados y servicios internos en Docker. No se incluyen llaves privadas, tokens ni direcciones públicas de administración en esta documentación.
+- **Privacidad:** la capa analítica trabaja con datos agregados. Los PDF originales pueden incluir información personal; el hashing de archivos acredita integridad, no anonimización de personas.
+- **Disponibilidad:** la réplica 3 de los resultados analíticos aporta redundancia lógica; los DataNodes comparten una instancia y no ofrecen alta disponibilidad ante la pérdida del anfitrión.
+- **Granularidad:** las cantidades de conexiones no miden por sí mismas cobertura, penetración poblacional, velocidad efectiva ni acceso de cada hogar. F4 se utiliza según sus cuatro ámbitos geográficos.
+- **Modelo:** la inferencia usa un artefacto entrenado y versiones de datos específicas. La actualización de fuentes y el reentrenamiento se realizan de manera controlada; no son automáticos.
+- **Uso responsable:** las estimaciones apoyan el seguimiento, no sustituyen la verificación estadística ni las decisiones de especialistas. No se atribuyen mejoras sociales o regulatorias observadas a la implementación del prototipo.
+
+## Conclusiones
+
+El proyecto integra ingeniería de datos, análisis exploratorio, aprendizaje automático y una capa de consumo verificable. La evolución desde el entorno local hasta OCI conserva los resultados analíticos y permite ejecutar inferencia y consumo mediante un clúster lógico de tres Spark Workers y tres DataNodes.
+
+La equivalencia de las doce tablas dimensionales (126 838 registros sin diferencias), las 25 predicciones territoriales, los cinco KPIs y las pruebas del ejecutor distribuido respaldan el funcionamiento del pipeline. La interfaz OSIPTEL NEXUS concentra los productos analíticos y documentales para su consulta.
+
+El valor principal consiste en transformar fuentes heterogéneas en información trazable que permita identificar cambios relevantes y orientar estudios posteriores sobre la brecha digital en el Perú.
+
+## Referencias técnicas
+
+- [Apache Hadoop — HDFS](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html)
+- [Apache Spark — Standalone](https://spark.apache.org/docs/latest/spark-standalone.html)
+- [Apache Spark — MLlib](https://spark.apache.org/docs/latest/ml-guide.html)
+- [Apache Parquet](https://parquet.apache.org/)
+- [Oracle Cloud Infrastructure](https://www.oracle.com/cloud/)
+- Breiman, L. (2001). Random Forests. *Machine Learning*, 45, 5–32. https://doi.org/10.1023/A:1010933404324
+
+---
+
+Proyecto académico UPAO · Big Data y Analítica de Datos · 2026
