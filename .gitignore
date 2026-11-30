@@ -43,3 +43,7 @@ secrets.*
 .ipynb_checkpoints/
 .venv/
 /src/processing/osiptel_pruebas/salida/
+
+# Evidencias documentadas del procesamiento distribuido
+!/docs/evidencias_cluster/pipeline_final.log
+!/docs/evidencias_cluster/validacion_parquet.log

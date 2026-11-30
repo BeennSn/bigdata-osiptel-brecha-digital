@@ -1,0 +1,13 @@
+	Under replicated blocks: 0
+	Blocks with corrupt replicas: 0
+	Missing blocks: 0
+Live datanodes (3):
+Hostname: datanode
+Decommission Status : Normal
+Num of Blocks: 464
+Hostname: datanode2
+Decommission Status : Normal
+Num of Blocks: 126
+Hostname: datanode3
+Decommission Status : Normal
+Num of Blocks: 126

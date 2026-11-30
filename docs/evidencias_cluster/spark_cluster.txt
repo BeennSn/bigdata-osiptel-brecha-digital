@@ -1,0 +1,8 @@
+=== ESTADO DEL CLUSTER SPARK ===
+Master: ALIVE
+Workers activos: 3
+Cores totales: 3
+Memoria disponible total: 3072 MiB
+spark-worker-3 | Estado: ALIVE | Cores: 1 | Memoria: 1024 MiB
+spark-worker-1 | Estado: ALIVE | Cores: 1 | Memoria: 1024 MiB
+spark-worker-2 | Estado: ALIVE | Cores: 1 | Memoria: 1024 MiB

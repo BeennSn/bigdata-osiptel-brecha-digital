@@ -1,0 +1,12 @@
+Status: HEALTHY
+ Number of data-nodes:	3
+ Total files:	157
+ Total blocks (validated):	86 (avg. block size 30336 B)
+ Minimally replicated blocks:	86 (100.0 %)
+ Over-replicated blocks:	0 (0.0 %)
+ Under-replicated blocks:	0 (0.0 %)
+ Average block replication:	3.0
+ Missing blocks:		0
+ Corrupt blocks:		0
+ Missing replicas:		0 (0.0 %)
+ Total files:	0

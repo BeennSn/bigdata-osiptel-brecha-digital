@@ -90,7 +90,7 @@ def main():
             # El Spark publica el resumen al final; copiamos un estado resumido apto para UI.
             full=logpath.read_text(encoding='utf8',errors='replace')
             marker='=== RESUMEN CIERRE CURADO OSIPTEL ==='
-            if marker in full and args.publish:
+            if marker in full:
                 tail=full.split(marker)[-1].lstrip()
                 parsed=json.JSONDecoder().raw_decode(tail)[0]
                 save_json(STATUS_DIR/'ultimo_resumen.json',parsed)

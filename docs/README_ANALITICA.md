@@ -1,14 +1,14 @@
-# README Analisis — OSIPTEL
+# Analítica de datos — Proyecto Big Data OSIPTEL
 
 ## 1. Descripcion
-LA parte de analisis nos permite estudiar la evolución de las conexiones de internet fijo en Perú, analizar las diferencias territoriales, evaluar la transición tecnológica y generar estimaciones trimestrales mediante Machine Learning.
+El componente analítico permite estudiar la evolución de las conexiones de internet fijo en Perú, analizar las diferencias territoriales, evaluar la transición tecnológica y generar estimaciones trimestrales mediante Machine Learning.
 
 Se encuentra integrado con la infraestructura Big Data del proyecto y con el dashboard grupal desplegado en Oracle Cloud Infrastructure (OCI).
 
 ## 2. Tecnologías utilizadas
 
 - Apache Hadoop HDFS: almacenamiento de datos.
-- Apache Spark: procesamiento y transformación.
+- Apache Spark Standalone: procesamiento distribuido.
 - PySpark: desarrollo de los procesos analíticos.
 - Spark MLlib: entrenamiento e inferencia predictiva.
 - Jupyter Notebook: experimentación y evaluación.

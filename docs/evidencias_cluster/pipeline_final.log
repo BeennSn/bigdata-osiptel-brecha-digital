@@ -1,0 +1,37 @@
+=== FASE 1: INFERENCIA DISTRIBUIDA ===
+26/11/29 19:18:19 INFO SparkContext: Submitted application: OSIPTEL_Inferencia
+26/11/29 19:18:22 INFO StandaloneSchedulerBackend: Connected to Spark cluster with app ID app-20261129191822-0010
+26/11/29 19:18:22 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191822-0010/0 on worker-20261129175827-spark-worker-3-42417 (spark-worker-3:42417) with 1 core(s)
+26/11/29 19:18:22 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191822-0010/0 on hostPort spark-worker-3:42417 with 1 core(s), 512.0 MiB RAM
+26/11/29 19:18:22 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191822-0010/1 on worker-20261129175750-spark-worker-2-39315 (spark-worker-2:39315) with 1 core(s)
+26/11/29 19:18:22 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191822-0010/1 on hostPort spark-worker-2:39315 with 1 core(s), 512.0 MiB RAM
+26/11/29 19:18:22 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191822-0010/2 on worker-20261129175420-spark-worker-1-40655 (spark-worker-1:40655) with 1 core(s)
+26/11/29 19:18:22 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191822-0010/2 on hostPort spark-worker-1:40655 with 1 core(s), 512.0 MiB RAM
+=== INFERENCIA COMPLETADA ===
+Modelo: RF_A_operativo_c5cc727_v1
+Periodo origen: 2026-03
+Periodo predicho: 2026-06
+Territorios: 25
+Total observado: 4135995
+Total estimado: 4276082
+Variacion estimada: 3.39 %
+=== FASE 2: MODELO DIMENSIONAL Y KPIS ===
+26/11/29 19:19:18 INFO SparkContext: Submitted application: OSIPTEL_Capa_Consumo
+26/11/29 19:19:21 INFO StandaloneSchedulerBackend: Connected to Spark cluster with app ID app-20261129191921-0011
+26/11/29 19:19:21 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191921-0011/0 on worker-20261129175827-spark-worker-3-42417 (spark-worker-3:42417) with 1 core(s)
+26/11/29 19:19:21 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191921-0011/0 on hostPort spark-worker-3:42417 with 1 core(s), 512.0 MiB RAM
+26/11/29 19:19:21 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191921-0011/1 on worker-20261129175750-spark-worker-2-39315 (spark-worker-2:39315) with 1 core(s)
+26/11/29 19:19:21 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191921-0011/1 on hostPort spark-worker-2:39315 with 1 core(s), 512.0 MiB RAM
+26/11/29 19:19:21 INFO StandaloneAppClient$ClientEndpoint: Executor added: app-20261129191921-0011/2 on worker-20261129175420-spark-worker-1-40655 (spark-worker-1:40655) with 1 core(s)
+26/11/29 19:19:21 INFO StandaloneSchedulerBackend: Granted executor ID app-20261129191921-0011/2 on hostPort spark-worker-1:40655 with 1 core(s), 512.0 MiB RAM
+Relaciones validadas: 13
+=== CAPA DE CONSUMO COMPLETADA ===
+Tablas generadas: 12
+VALIDACION COMPLETADA
+=== FASE 4: PUBLICACION AL DASHBOARD ===
+=== PUBLICACION COMPARTIDA COMPLETADA ===
+predicciones | HTTP 200 | CONTENIDO VALIDADO
+kpis | HTTP 200 | CONTENIDO VALIDADO
+DASHBOARD DISTRIBUIDO VALIDADO
+=== PIPELINE DISTRIBUIDO COMPLETADO ===
+Fin UTC: Sun Nov 29 19:20:46 UTC 2026
