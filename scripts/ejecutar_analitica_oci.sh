@@ -4,7 +4,7 @@
 set -euo pipefail
 
 PAQUETE="$(realpath "${1:?Indicar ruta del paquete analitico}")"
-IMAGEN="osiptel-spark-axel:4.3-py311"
+IMAGEN="osiptel-spark-axel:4.3-py311-estable"
 RED="osiptel-bigdata_osiptel_net"
 
 test -f "$PAQUETE/scripts/ejecutar_analitica.sh"

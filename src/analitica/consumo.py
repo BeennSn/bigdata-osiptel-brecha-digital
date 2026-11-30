@@ -354,7 +354,6 @@ def main():
     ]:
         parser.add_argument("--" + parametro, required=True)
 
-    parser.add_argument("--salida-parquet", default=None)
     args = parser.parse_args()
 
     spark = (
@@ -384,9 +383,7 @@ def main():
 
         for nombre, df in tablas.items():
             df.write.mode("overwrite").parquet(
-                (args.salida_parquet.rstrip("/") + "/" + nombre
-                 if args.salida_parquet
-                 else (salida / nombre).as_uri())
+                (salida / nombre).as_uri()
             )
 
         reporte = {
