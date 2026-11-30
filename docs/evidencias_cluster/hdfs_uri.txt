@@ -1,0 +1,1 @@
+hdfs://namenode:8020/user/spark/osiptel_analitica_cluster/results/ejecucion.cBoeR40Z

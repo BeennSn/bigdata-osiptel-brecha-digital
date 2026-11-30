@@ -35,3 +35,15 @@ data/raw/muestra_escalabilidad/
 *.key
 credentials.json
 secrets.*
+
+# Entorno y datos locales de analitica
+/data/paquete_20261125_c5cc727/
+/results/
+/models/
+.ipynb_checkpoints/
+.venv/
+/src/processing/osiptel_pruebas/salida/
+
+# Evidencias documentadas del procesamiento distribuido
+!/docs/evidencias_cluster/pipeline_final.log
+!/docs/evidencias_cluster/validacion_parquet.log
